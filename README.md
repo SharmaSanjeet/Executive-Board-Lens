@@ -10,7 +10,8 @@ source finding.
 
 ## Status
 
-Phase 5 (review workflow, board view, board-pack export, pipeline UI) complete. See "Current state" below.
+Phase 6 (hardening) complete: evidence redaction, STRIDE threat model, OpenRouter
+support. See "Current state" below.
 
 ## Core principles
 
@@ -39,6 +40,25 @@ docker compose up -d --build
 - API: http://localhost:8000 (interactive docs at `/docs`)
 - Web: http://localhost:5173
 - Default admin: the email/password from `.env` (bootstrap runs on first start)
+
+## LLM provider (extraction / grouping / translation / verification)
+
+Set in `.env`:
+
+- **Anthropic direct** (default): set `ABL_ANTHROPIC_API_KEY`.
+- **OpenRouter**: point `ABL_ANTHROPIC_BASE_URL` at OpenRouter's
+  Anthropic-compatible endpoint and set the model in OpenRouter's
+  `provider/model` form:
+
+  ```
+  ABL_ANTHROPIC_API_KEY=sk-or-...
+  ABL_ANTHROPIC_BASE_URL=https://openrouter.ai/api/anthropic
+  ABL_LLM_MODEL=anthropic/claude-sonnet-4.5
+  ```
+
+Without a key, the LLM stages return 503 with a clear message; upload, ingest,
+context, review and board-pack features work without it (use
+`seed_demo.py` for keyless UI exploration).
 
 ## Running tests
 
@@ -105,13 +125,18 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
 - All mutating actions and login attempts written to `audit_log`
 - LLM prompts are versioned files; document content is treated strictly as data
   with prompt-injection detection before any LLM call (Phase 2)
-- A STRIDE threat model document is a Phase 6 deliverable
+- Evidence redaction: secrets in finding evidence (JWTs, keys, bearer tokens,
+  connection strings, high-entropy blobs) are replaced with `[REDACTED]` before
+  storage and before anything is sent to the LLM provider (`backend/app/redact.py`)
+- STRIDE threat model: [docs/threat-model.md](docs/threat-model.md) — every
+  threat mapped to an implemented mitigation (with code references) or an
+  explicitly accepted risk
 
 ## Current state
 
 **Working:**
 - Docker Compose stack (db, api, web) with migrations and admin bootstrap
-- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (163 passing)
+- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (175 passing)
 - Audit logging for logins, mutations, and pipeline actions
 - Document upload (PDF/DOCX/CSV) with content-addressed storage and SHA-256
 - Ingestion with location metadata: PDF page-level, DOCX heading-section-level,
@@ -170,16 +195,18 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
   verification without an LLM key
 
 **Stubbed:**
-- Phase 6: STRIDE threat model document, evidence redaction, final README
-- Extraction, grouping, translation and verification all require an
-  Anthropic API key (`ABL_ANTHROPIC_API_KEY`); without it those endpoints
-  return 503 with a clear message
+- Extraction, grouping, translation and verification all require an LLM API key
+  (Anthropic direct or OpenRouter — see "LLM provider" above); without it those
+  endpoints return 503 with a clear message
 
 ## Known limitations
 
 - MVP is single-tenant; multi-tenant is a deployment concern, not in the code path
 - JWT secret lives in `.env` (a dev convenience); production needs a secrets manager
-- No HTTPS termination (local Docker deployment)
+- No HTTPS termination, no login/API rate limiting (local Docker deployment) —
+  both are accepted risks listed in the threat model
+- Evidence redaction is regex-based (best effort), not format-aware
 - Frontend browser-tested on login, context, pipeline, review and board
-  views (demo-seeded data); LLM-driven steps verified only in tests with a
-  mocked LLM — the real pipeline still needs an API key
+  views (demo-seeded data); LLM-driven steps verified in tests with a mocked
+  LLM, plus live-provider support via the Anthropic-compatible base URL
+  (OpenRouter or direct Anthropic)

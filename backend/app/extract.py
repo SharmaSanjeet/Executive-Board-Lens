@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.audit import audit
 from app.llm import LlmClient, LlmResponse, get_llm_client, parse_json_block
 from app.models import Document, DocumentStatus, Finding, LlmCallLog, RawExtractItem
+from app.redact import redact
 
 PROMPT_VERSION = "extraction_v1"
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
@@ -160,6 +161,7 @@ def run_extraction(db: Session, document: Document, client: LlmClient | None = N
                     "pages": sorted({r.page for r in refs if r.page is not None}),
                     "sections": sorted({r.section for r in refs if r.section}),
                 }
+                evidence, was_redacted = redact(extracted.evidence)
                 finding = Finding(
                     tenant_id=document.tenant_id,
                     document_id=document.id,
@@ -172,7 +174,8 @@ def run_extraction(db: Session, document: Document, client: LlmClient | None = N
                     cvss_score=extracted.cvss_score,
                     cvss_vector=extracted.cvss_vector,
                     exploitability=extracted.exploitability,
-                    evidence=extracted.evidence,
+                    evidence=evidence,
+                    evidence_redacted=was_redacted,
                     remediation=extracted.remediation,
                     extraction_confidence=extracted.extraction_confidence,
                 )

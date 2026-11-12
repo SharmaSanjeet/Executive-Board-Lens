@@ -21,6 +21,7 @@ interface FindingRow {
   severity_stated: string;
   affected_asset: string;
   cvss_score: number | null;
+  evidence_redacted: boolean;
   source_ref: SourceRef;
 }
 
@@ -388,6 +389,7 @@ export default function ProjectPage({
                     <span className="meta">
                       {f.affected_asset}
                       {f.cvss_score != null && ` · CVSS ${f.cvss_score}`}
+                      {f.evidence_redacted && " · evidence redacted"}
                       {f.source_ref.pages?.length ? ` · p. ${f.source_ref.pages.join(", ")}` : ""}
                       {f.source_ref.sections?.length ? ` · § ${f.source_ref.sections.join(", ")}` : ""}
                     </span>
