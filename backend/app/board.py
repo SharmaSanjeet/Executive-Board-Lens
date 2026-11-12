@@ -1,0 +1,158 @@
+"""Board summary builder: one-page data assembled from APPROVED statements only.
+
+Shared by the board-summary API and the board-pack (PDF/DOCX) renderer so the
+screen view and the paper view can never disagree.
+"""
+from __future__ import annotations
+
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.models import (
+    Finding,
+    FindingGroup,
+    GroupStatus,
+    Project,
+    RiskStatement,
+    StatementStatus,
+    User,
+    VerificationResult,
+    VerificationVerdict,
+)
+
+LIKELIHOOD_RANK = {"high": 3, "medium": 2, "low": 1, "unknown": 0}
+PENDING_STATUSES = (
+    StatementStatus.draft,
+    StatementStatus.in_review,
+    StatementStatus.changes_requested,
+)
+
+
+class BoardNotReadyError(Exception):
+    pass
+
+
+def _verification_counts(db: Session, statement_id: str) -> dict:
+    rows = list(
+        db.scalars(
+            select(VerificationResult).where(
+                VerificationResult.statement_id == statement_id
+            )
+        ).all()
+    )
+    counts = {"supported": 0, "unsupported": 0, "insufficient": 0, "claims": len(rows)}
+    for r in rows:
+        key = r.verdict.value if hasattr(r.verdict, "value") else r.verdict
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def _source_findings(db: Session, statement: RiskStatement) -> list[dict]:
+    findings = list(
+        db.scalars(
+            select(Finding).where(
+                Finding.tenant_id == statement.tenant_id,
+                Finding.id.in_(statement.source_finding_ids or []),
+            )
+        ).all()
+    )
+    by_id = {f.id: f for f in findings}
+    entries = []
+    for fid in statement.source_finding_ids or []:
+        f = by_id.get(fid)
+        if f is None:
+            continue
+        src = f.source_ref or {}
+        entries.append({
+            "finding_id": f.id,
+            "title": f.title,
+            "severity_stated": f.severity_stated,
+            "filename": src.get("filename"),
+            "pages": src.get("pages", []),
+            "sections": src.get("sections", []),
+        })
+    return entries
+
+
+def _risk_entry(db: Session, statement: RiskStatement, reviewer: str | None) -> dict:
+    content = statement.content or {}
+    impact = content.get("impact") or {}
+    financial = impact.get("financial_range")
+    return {
+        "statement_id": statement.id,
+        "statement_key": statement.statement_key,
+        "version": statement.version,
+        "title": statement.title,
+        "what_could_happen": content.get("what_could_happen", ""),
+        "likelihood_level": statement.likelihood_level,
+        "confidence": statement.confidence,
+        "impact_qualitative": impact.get("qualitative", ""),
+        "financial_range": financial,
+        "regulatory_exposure": impact.get("regulatory_exposure"),
+        "decision_options": content.get("decision_options", []),
+        "assumptions": content.get("assumptions", []),
+        "missing_context": statement.missing_context or [],
+        "source_finding_count": len(statement.source_finding_ids or []),
+        "source_findings": _source_findings(db, statement),
+        "verification": _verification_counts(db, statement.id),
+        "approved_at": statement.approved_at.isoformat() if statement.approved_at else None,
+        "approved_by": reviewer,
+    }
+
+
+def build_board_summary(db: Session, project: Project) -> dict:
+    """Board view: only approved statements, ranked; pending work is counted,
+    never shown as risk."""
+    statements = list(
+        db.scalars(
+            select(RiskStatement).where(
+                RiskStatement.project_id == project.id,
+                RiskStatement.tenant_id == project.tenant_id,
+                RiskStatement.status != StatementStatus.retired,
+            )
+        ).all()
+    )
+    approved = [s for s in statements if s.status == StatementStatus.approved]
+    pending = [s for s in statements if s.status in PENDING_STATUSES]
+
+    reviewer_ids = {s.reviewer_id for s in approved if s.reviewer_id}
+    reviewers = {
+        u.id: (u.full_name or u.email)
+        for u in db.scalars(select(User).where(User.id.in_(reviewer_ids))).all()
+    } if reviewer_ids else {}
+
+    risks = [_risk_entry(db, s, reviewers.get(s.reviewer_id)) for s in approved]
+    risks.sort(
+        key=lambda r: (
+            -LIKELIHOOD_RANK.get(r["likelihood_level"], 0),
+            -((r["financial_range"] or {}).get("high") or 0),
+            r["title"].lower(),
+        )
+    )
+
+    findings_count = db.scalar(
+        select(func.count(Finding.id)).where(Finding.project_id == project.id)
+    ) or 0
+    confirmed_groups = db.scalar(
+        select(func.count(FindingGroup.id)).where(
+            FindingGroup.project_id == project.id,
+            FindingGroup.status == GroupStatus.confirmed,
+        )
+    ) or 0
+
+    return {
+        "project_id": project.id,
+        "project_name": project.name,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "board_ready": len(approved) > 0,
+        "counts": {
+            "findings": findings_count,
+            "confirmed_groups": confirmed_groups,
+            "statements_total": len(statements),
+            "statements_pending": len(pending),
+            "statements_approved": len(approved),
+        },
+        "risks": risks,
+    }

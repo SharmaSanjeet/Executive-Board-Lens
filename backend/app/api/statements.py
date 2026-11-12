@@ -15,12 +15,15 @@ from app.models import (
     VerificationResult,
 )
 from app.schemas import (
+    ReviewEventOut,
+    ReviewRequest,
     RiskStatementOut,
     StatementDetailOut,
     StatementTraceOut,
     TraceEntryOut,
     VerificationResultOut,
 )
+from app.review import ReviewError, review_events, submit_review
 from app.translate import TranslationError, run_translation
 from app.verify import VerificationError, run_verification
 
@@ -125,6 +128,33 @@ def verify_statement(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except LlmValidationError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+
+
+@router.post("/risk-statements/{statement_id}/review", response_model=RiskStatementOut)
+def review_statement(
+    statement_id: str,
+    payload: ReviewRequest,
+    actor: User = Depends(require_roles(Role.admin, Role.analyst, Role.reviewer)),
+    db: Session = Depends(get_db),
+) -> RiskStatement:
+    statement = _get_statement_or_404(db, statement_id, actor.tenant_id)
+    try:
+        return submit_review(db, statement, actor, payload)
+    except ReviewError as exc:
+        raise HTTPException(exc.status_code, str(exc))
+
+
+@router.get(
+    "/risk-statements/{statement_id}/review-events",
+    response_model=list[ReviewEventOut],
+)
+def list_review_events(
+    statement_id: str,
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list:
+    statement = _get_statement_or_404(db, statement_id, actor.tenant_id)
+    return review_events(db, statement)
 
 
 @router.get("/risk-statements/{statement_id}/trace", response_model=StatementTraceOut)

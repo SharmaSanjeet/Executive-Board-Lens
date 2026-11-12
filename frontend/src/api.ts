@@ -12,6 +12,19 @@ export function clearToken(): void {
   localStorage.removeItem(TOKEN_KEY);
 }
 
+export function getRole(): string {
+  const token = getToken();
+  if (!token) return "";
+  try {
+    const payload = JSON.parse(
+      atob(token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")),
+    );
+    return typeof payload.role === "string" ? payload.role : "";
+  } catch {
+    return "";
+  }
+}
+
 export async function login(email: string, password: string): Promise<string> {
   const resp = await fetch("/api/auth/login", {
     method: "POST",
@@ -45,4 +58,30 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   }
   if (resp.status === 204) return undefined as T;
   return resp.json();
+}
+
+export async function download(path: string, fallbackName: string): Promise<void> {
+  const resp = await fetch(path, {
+    headers: { Authorization: `Bearer ${getToken() ?? ""}` },
+  });
+  if (!resp.ok) {
+    let detail = `${resp.status}`;
+    try {
+      const body = await resp.json();
+      detail = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    } catch {
+      /* non-JSON error */
+    }
+    throw new Error(detail);
+  }
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  const cd = resp.headers.get("Content-Disposition") ?? "";
+  a.download = cd.match(/filename="?([^";]+)"?/)?.[1] ?? fallbackName;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }

@@ -248,7 +248,7 @@ def run_translation(
             ).all()
         )
         for s in previous:
-            if s.status == StatementStatus.draft:
+            if s.status in (StatementStatus.draft, StatementStatus.changes_requested):
                 s.status = StatementStatus.retired
         version = max((s.version for s in previous), default=0) + 1
         db.flush()

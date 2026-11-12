@@ -372,3 +372,20 @@ class StatementTraceOut(BaseModel):
     version: int
     title: str
     source_findings: list[TraceEntryOut]
+
+
+class ReviewRequest(BaseModel):
+    action: Literal["submit", "approve", "request_changes"]
+    comment: str = ""
+    acknowledge_unsupported: bool = False
+
+
+class ReviewEventOut(BaseModel):
+    id: str
+    statement_id: str
+    actor_id: str
+    action: str
+    comment: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}

@@ -10,7 +10,7 @@ source finding.
 
 ## Status
 
-Phase 4 (grouping, translation, verification) complete. See "Current state" below.
+Phase 5 (review workflow, board view, board-pack export, pipeline UI) complete. See "Current state" below.
 
 ## Core principles
 
@@ -111,7 +111,7 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
 
 **Working:**
 - Docker Compose stack (db, api, web) with migrations and admin bootstrap
-- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (135 passing)
+- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (163 passing)
 - Audit logging for logins, mutations, and pipeline actions
 - Document upload (PDF/DOCX/CSV) with content-addressed storage and SHA-256
 - Ingestion with location metadata: PDF page-level, DOCX heading-section-level,
@@ -150,11 +150,27 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
   (supported/unsupported/insufficient); previous results are replaced
 - Statement traceability API: `/api/risk-statements/{id}/trace` returns
   each source finding with filename and page/section refs
+- Review workflow: submit / approve / request-changes with per-action role
+  gating (analysts cannot approve), approval requires a verification pass
+  and explicit acknowledgement of unsupported claims, every decision
+  recorded in review events + audit log; regenerating a statement retires
+  its draft and changes-requested versions
+- Board summary endpoint: approved statements only, ranked by likelihood
+  and financial exposure, with verification counts, source refs and
+  pending counts
+- Board-pack export: one-page PDF (fpdf2) and DOCX (python-docx) with
+  reviewer attribution and per-risk source references; 409 until at least
+  one statement is approved
+- Pipeline UI: project page with Documents (upload/ingest/extract),
+  Findings, Groups (confirm/reject), Risk Statements (full statement
+  cards, verification verdicts, traceability drawer), Review queue and
+  Board View with PDF/DOCX download, all role-gated
+- Demo seed: `docker compose run --rm --no-deps api python seed_demo.py`
+  seeds a project with findings, statements and review state for local UI
+  verification without an LLM key
 
 **Stubbed:**
-- Pipeline stages after verification: review workflow/approval, board-pack
-  rendering (PDF/DOCX), audience views (Phase 5)
-- Phase 4 endpoints have no UI yet; Phase 5 adds the review and board views
+- Phase 6: STRIDE threat model document, evidence redaction, final README
 - Extraction, grouping, translation and verification all require an
   Anthropic API key (`ABL_ANTHROPIC_API_KEY`); without it those endpoints
   return 503 with a clear message
@@ -164,5 +180,6 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
 - MVP is single-tenant; multi-tenant is a deployment concern, not in the code path
 - JWT secret lives in `.env` (a dev convenience); production needs a secrets manager
 - No HTTPS termination (local Docker deployment)
-- Frontend browser-tested only on login and the context page; the Phase 4
-  pipeline endpoints have no UI yet
+- Frontend browser-tested on login, context, pipeline, review and board
+  views (demo-seeded data); LLM-driven steps verified only in tests with a
+  mocked LLM — the real pipeline still needs an API key
