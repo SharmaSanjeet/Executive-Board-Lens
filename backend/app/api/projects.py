@@ -1,0 +1,51 @@
+from fastapi import APIRouter, Depends, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.audit import audit
+from app.db import get_db
+from app.deps import get_current_user, require_roles
+from app.models import Project, Role, User
+from app.schemas import ProjectCreate, ProjectOut
+
+router = APIRouter(prefix="/api/projects", tags=["projects"])
+
+
+@router.post("", response_model=ProjectOut, status_code=status.HTTP_201_CREATED)
+def create_project(
+    payload: ProjectCreate,
+    actor: User = Depends(require_roles(Role.admin, Role.analyst)),
+    db: Session = Depends(get_db),
+) -> Project:
+    project = Project(
+        tenant_id=actor.tenant_id,
+        name=payload.name,
+        description=payload.description,
+        created_by=actor.id,
+    )
+    db.add(project)
+    db.flush()
+    audit(
+        db,
+        action="project_created",
+        tenant_id=actor.tenant_id,
+        actor_id=actor.id,
+        entity="project",
+        entity_id=project.id,
+        details={"name": project.name},
+    )
+    db.commit()
+    db.refresh(project)
+    return project
+
+
+@router.get("", response_model=list[ProjectOut])
+def list_projects(
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[Project]:
+    return list(
+        db.scalars(
+            select(Project).where(Project.tenant_id == actor.tenant_id)
+        ).all()
+    )

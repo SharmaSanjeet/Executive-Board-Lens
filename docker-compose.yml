@@ -1,0 +1,37 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: abl
+      POSTGRES_PASSWORD: abl
+      POSTGRES_DB: abl
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U abl -d abl"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build: ./backend
+    environment:
+      ABL_DATABASE_URL: postgresql+psycopg://abl:abl@db:5432/abl
+      ABL_JWT_SECRET: ${ABL_JWT_SECRET:?Set ABL_JWT_SECRET in .env}
+      ABL_ADMIN_EMAIL: ${ABL_ADMIN_EMAIL:-admin@example.com}
+      ABL_ADMIN_PASSWORD: ${ABL_ADMIN_PASSWORD:?Set ABL_ADMIN_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  web:
+    build: ./frontend
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+
+volumes:
+  pgdata:
