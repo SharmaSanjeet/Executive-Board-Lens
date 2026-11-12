@@ -52,7 +52,7 @@ Set in `.env`:
 
   ```
   ABL_ANTHROPIC_API_KEY=sk-or-...
-  ABL_ANTHROPIC_BASE_URL=https://openrouter.ai/api/anthropic
+  ABL_ANTHROPIC_BASE_URL=https://openrouter.ai/api
   ABL_LLM_MODEL=anthropic/claude-sonnet-4.5
   ```
 
