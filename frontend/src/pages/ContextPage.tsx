@@ -200,12 +200,11 @@ function ContextSection({ section }: { section: Section }) {
         }}
       >
         {section.fields.map((field) => (
-          <div className="field" key={field.name}>
+          <div className={`field${field.type === "textarea" ? " wide" : ""}`} key={field.name}>
             <label>{field.label}</label>
             {field.type === "textarea" ? (
               <textarea
                 rows={2}
-                cols={32}
                 value={form[field.name] ?? ""}
                 placeholder={field.placeholder}
                 onChange={(e) => setForm({ ...form, [field.name]: e.target.value })}
