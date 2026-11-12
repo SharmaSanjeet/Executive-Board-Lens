@@ -10,7 +10,7 @@ source finding.
 
 ## Status
 
-Phase 3 (business context) complete. See "Current state" below.
+Phase 4 (grouping, translation, verification) complete. See "Current state" below.
 
 ## Core principles
 
@@ -111,7 +111,7 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
 
 **Working:**
 - Docker Compose stack (db, api, web) with migrations and admin bootstrap
-- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (93 passing)
+- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (135 passing)
 - Audit logging for logins, mutations, and pipeline actions
 - Document upload (PDF/DOCX/CSV) with content-addressed storage and SHA-256
 - Ingestion with location metadata: PDF page-level, DOCX heading-section-level,
@@ -133,16 +133,36 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
   `missing` categories — the foundation for risk translation
 - Questionnaire UI: context page with per-entity add/remove forms, file
   import, and import report display
+- Finding grouping: versioned prompt (`grouping_v1.txt`) proposes duplicate
+  and attack-path groups; server validates refs and one-group-per-finding
+  with LLM retry; reviewers confirm/reject; re-proposing keeps confirmed
+  groups
+- Risk statement translation: versioned prompt (`translation_v1.txt`)
+  translates each confirmed group and each ungrouped finding into a
+  business risk statement with likelihood, qualitative impact, FAIR-style
+  financial range (low/likely/high + confidence), all four decision options
+  (accept/mitigate/transfer/avoid); context snapshot injected per unit;
+  unmatched assets cap confidence to low and strip financial ranges;
+  missing-context flags propagate into the statement; append-only versioning
+  (regenerate retires drafts)
+- Verification pass: versioned prompt (`verification_v1.txt`) checks each
+  statement claim against its cited findings with per-claim verdicts
+  (supported/unsupported/insufficient); previous results are replaced
+- Statement traceability API: `/api/risk-statements/{id}/trace` returns
+  each source finding with filename and page/section refs
 
 **Stubbed:**
-- Pipeline stages after extraction: grouping/chaining, translation,
-  quantification, verification, rendering, approval workflow
-- Extraction requires an Anthropic API key (`ABL_ANTHROPIC_API_KEY`); without
-  it the extract endpoint returns 503 with a clear message
+- Pipeline stages after verification: review workflow/approval, board-pack
+  rendering (PDF/DOCX), audience views (Phase 5)
+- Phase 4 endpoints have no UI yet; Phase 5 adds the review and board views
+- Extraction, grouping, translation and verification all require an
+  Anthropic API key (`ABL_ANTHROPIC_API_KEY`); without it those endpoints
+  return 503 with a clear message
 
 ## Known limitations
 
 - MVP is single-tenant; multi-tenant is a deployment concern, not in the code path
 - JWT secret lives in `.env` (a dev convenience); production needs a secrets manager
 - No HTTPS termination (local Docker deployment)
-- Frontend not yet exercised in a browser beyond the login smoke test
+- Frontend browser-tested only on login and the context page; the Phase 4
+  pipeline endpoints have no UI yet

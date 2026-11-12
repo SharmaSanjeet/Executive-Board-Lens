@@ -6,10 +6,9 @@ from sqlalchemy import select
 from app.extract import (
     ExtractionError,
     build_user_prompt,
-    parse_json_block,
     run_extraction,
 )
-from app.llm import LlmResponse
+from app.llm import LlmResponse, parse_json_block
 from app.models import Document, DocumentStatus, Finding, LlmCallLog, RawExtractItem
 from tests.test_ingest import make_document  # noqa: F401
 import samples_generator as sg

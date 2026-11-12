@@ -11,7 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.audit import audit
-from app.llm import LlmClient, LlmResponse, get_llm_client
+from app.llm import LlmClient, LlmResponse, get_llm_client, parse_json_block
 from app.models import Document, DocumentStatus, Finding, LlmCallLog, RawExtractItem
 
 PROMPT_VERSION = "extraction_v1"
@@ -49,17 +49,6 @@ def build_user_prompt(items: list[RawExtractItem]) -> str:
         + "\n</document_content>\n\n"
         "Return only the JSON object described in the instructions."
     )
-
-
-def parse_json_block(text: str) -> dict:
-    """Accepts raw JSON or a fenced ```json block."""
-    stripped = text.strip()
-    fenced = re.search(r"```(?:json)?\s*(\{.*\})\s*```", stripped, re.S)
-    candidate = fenced.group(1) if fenced else stripped
-    parsed = json.loads(candidate)
-    if not isinstance(parsed, dict):
-        raise ValueError("Response is not a JSON object")
-    return parsed
 
 
 def _chunk_items(items: list[RawExtractItem]) -> list[list[RawExtractItem]]:

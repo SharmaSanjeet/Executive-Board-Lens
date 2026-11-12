@@ -1,5 +1,6 @@
 import enum
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
@@ -225,3 +226,149 @@ class ImportReport(BaseModel):
     updated: dict[str, int]
     links_created: int
     errors: list[str]
+
+
+# --- Phase 4: grouping, translation, verification ---
+
+class FinancialRange(BaseModel):
+    low: int = Field(ge=0)
+    likely: int = Field(ge=0)
+    high: int = Field(ge=0)
+    confidence: Literal["low", "medium", "high"]
+    assumptions: list[str] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def check_ordering(self):
+        if not (self.low <= self.likely <= self.high):
+            raise ValueError("financial range must satisfy low <= likely <= high")
+        return self
+
+
+class Likelihood(BaseModel):
+    level: Literal["high", "medium", "low"]
+    rationale: str = ""
+
+
+class Impact(BaseModel):
+    qualitative: str = ""
+    financial_range: FinancialRange | None = None
+    regulatory_exposure: str | None = None
+
+
+class DecisionOption(BaseModel):
+    option: Literal["accept", "mitigate", "transfer", "avoid"]
+    cost: str = ""
+    effort: Literal["low", "medium", "high"] = "low"
+    timeline: str = ""
+    residual_risk: str = ""
+
+
+DECISION_OPTION_TYPES = {"accept", "mitigate", "transfer", "avoid"}
+
+
+class RiskStatementContent(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    what_could_happen: str = ""
+    business_function_affected: str = ""
+    likelihood: Likelihood
+    impact: Impact
+    existing_controls_considered: str = ""
+    decision_options: list[DecisionOption]
+    assumptions: list[str] = Field(default_factory=list)
+    missing_context: list[str] = Field(default_factory=list)
+    confidence: Literal["low", "medium", "high"] = "low"
+
+    @model_validator(mode="after")
+    def check_decision_options(self):
+        types = {o.option for o in self.decision_options}
+        if types != DECISION_OPTION_TYPES:
+            raise ValueError(
+                f"decision_options must cover exactly {sorted(DECISION_OPTION_TYPES)}, "
+                f"got {sorted(types)}"
+            )
+        return self
+
+
+class GroupProposal(BaseModel):
+    finding_refs: list[str] = Field(min_length=2)
+    group_type: Literal["duplicate", "attack_path"]
+    rationale: str = ""
+    combined_severity: Literal["Critical", "High", "Medium", "Low"]
+
+
+class GroupingBatch(BaseModel):
+    groups: list[GroupProposal] = Field(default_factory=list)
+
+
+class ClaimCheck(BaseModel):
+    claim_ref: str
+    verdict: Literal["supported", "unsupported", "insufficient"]
+    explanation: str = ""
+    finding_refs: list[str] = Field(default_factory=list)
+
+
+class VerificationBatch(BaseModel):
+    claims: list[ClaimCheck] = Field(default_factory=list)
+
+
+class GroupOut(BaseModel):
+    id: str
+    project_id: str
+    finding_ids: list[str]
+    group_type: str
+    rationale: str
+    combined_severity: str
+    status: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class VerificationResultOut(BaseModel):
+    claim_ref: str
+    verdict: str
+    explanation: str
+    finding_refs: list
+
+    model_config = {"from_attributes": True}
+
+
+class RiskStatementOut(BaseModel):
+    id: str
+    project_id: str
+    group_id: str | None
+    statement_key: str
+    version: int
+    title: str
+    status: str
+    likelihood_level: str
+    confidence: str
+    content: dict
+    source_finding_ids: list
+    missing_context: list
+    statement_schema_version: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class StatementDetailOut(RiskStatementOut):
+    verification: list[VerificationResultOut] = Field(default_factory=list)
+
+
+class TraceEntryOut(BaseModel):
+    finding_id: str
+    title: str
+    severity_stated: str
+    affected_asset: str
+    filename: str | None = None
+    pages: list = Field(default_factory=list)
+    sections: list = Field(default_factory=list)
+
+
+class StatementTraceOut(BaseModel):
+    statement_id: str
+    statement_key: str
+    version: int
+    title: str
+    source_findings: list[TraceEntryOut]
