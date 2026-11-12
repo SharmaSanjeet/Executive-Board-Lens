@@ -9,9 +9,27 @@ interface Project {
   description: string;
 }
 
+export function Logo({ size = 24 }: { size?: number }) {
+  return (
+    <svg
+      className="logo"
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+    >
+      <rect width="32" height="32" rx="7" fill="#0f2a43" />
+      <circle cx="13" cy="13" r="6.5" fill="none" stroke="#60a5fa" strokeWidth="2.5" />
+      <circle cx="13" cy="13" r="1.8" fill="#60a5fa" />
+      <path d="M17.5 17.5 L25 25" stroke="#60a5fa" strokeWidth="2.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export default function App() {
   const [token, setToken] = useState(getToken());
   const [email, setEmail] = useState("");
+  const [signedInAs, setSignedInAs] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [view, setView] = useState<"projects" | "context">("projects");
@@ -23,6 +41,7 @@ export default function App() {
     setError("");
     try {
       setToken(await login(email, password));
+      setSignedInAs(email);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -43,18 +62,25 @@ export default function App() {
   if (!token) {
     return (
       <div className="login-wrap">
-        <h1>AI Board Lens</h1>
+        <div className="login-brand">
+          <Logo size={34} />
+          <h1>AI Board Lens</h1>
+        </div>
+        <p className="login-sub">Technical security findings, translated into board-ready risk.</p>
         <form onSubmit={handleLogin}>
           <input
-            placeholder="email"
+            type="email"
+            placeholder="Work email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            autoComplete="username"
           />
           <input
             type="password"
-            placeholder="password"
+            placeholder="Password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            autoComplete="current-password"
           />
           <button className="primary" type="submit">
             Sign in
@@ -81,7 +107,10 @@ export default function App() {
   return (
     <>
       <div className="topbar">
-        <span className="brand">AI Board Lens</span>
+        <span className="brand">
+          <Logo />
+          AI Board Lens
+        </span>
         <nav>
           <button
             className={view === "projects" ? "active" : ""}
@@ -97,6 +126,12 @@ export default function App() {
           </button>
         </nav>
         <span className="spacer" />
+        {signedInAs && (
+          <span className="user-chip">
+            <span className="dot" />
+            {signedInAs}
+          </span>
+        )}
         <button
           className="logout"
           onClick={() => {
@@ -104,6 +139,7 @@ export default function App() {
             setToken(null);
             setProjects([]);
             setSelected(null);
+            setSignedInAs("");
           }}
         >
           Sign out

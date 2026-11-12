@@ -21,6 +21,7 @@ interface FindingRow {
   severity_stated: string;
   affected_asset: string;
   cvss_score: number | null;
+  evidence: string;
   evidence_redacted: boolean;
   source_ref: SourceRef;
 }
@@ -153,6 +154,50 @@ function money(v: number): string {
   return `$${v.toLocaleString()}`;
 }
 
+function RangeBar({
+  range,
+  max,
+}: {
+  range: FinancialRange;
+  max: number;
+}) {
+  const scale = max > 0 ? max : range.high;
+  const left = (range.low / scale) * 100;
+  const width = Math.max(((range.high - range.low) / scale) * 100, 2);
+  const marker = (range.likely / scale) * 100;
+  return (
+    <div className="rangebar">
+      <div className="rangebar-track">
+        <div className="rangebar-fill" style={{ left: `${left}%`, width: `${width}%` }} />
+        <div className="rangebar-marker" style={{ left: `${marker}%` }} title={`likely ${money(range.likely)}`} />
+      </div>
+      <div className="rangebar-labels">
+        <span>{money(range.low)}</span>
+        <span className="likely">likely {money(range.likely)}</span>
+        <span>{money(range.high)}</span>
+      </div>
+    </div>
+  );
+}
+
+const LIKELIHOOD_RANK: Record<string, number> = {
+  very_likely: 4,
+  likely: 3,
+  possible: 2,
+  unlikely: 1,
+};
+
+function LikelihoodDots({ level }: { level: string }) {
+  const rank = LIKELIHOOD_RANK[level.toLowerCase().replace(/[\s-]/g, "_")] ?? 2;
+  return (
+    <span className="lk-dots" title={`${level} likelihood`}>
+      {[1, 2, 3, 4].map((i) => (
+        <span key={i} className={`lk-dot${i <= rank ? " on" : ""}`} />
+      ))}
+    </span>
+  );
+}
+
 function ActionButton({
   label,
   busy,
@@ -169,6 +214,133 @@ function ActionButton({
       {busy ? "Working…" : label}
     </button>
   );
+}
+
+function FindingItem({ finding }: { finding: FindingRow }) {
+  const [open, setOpen] = useState(false);
+  const refs = [
+    finding.source_ref.pages?.length ? `p. ${finding.source_ref.pages.join(", ")}` : "",
+    finding.source_ref.sections?.length ? `§ ${finding.source_ref.sections.join(", ")}` : "",
+  ].filter(Boolean).join(" · ");
+  return (
+    <div className={`finding-item${open ? " open" : ""}`}>
+      <button className="finding-row" onClick={() => setOpen(!open)}>
+        <span className={severityBadge(finding.severity_stated)}>{finding.severity_stated}</span>
+        <span className="finding-title">{finding.title}</span>
+        <span className="finding-meta">
+          {finding.affected_asset}
+          {finding.cvss_score != null && ` · CVSS ${finding.cvss_score}`}
+          {refs && ` · ${refs}`}
+        </span>
+        <span className="finding-chevron">{open ? "▾" : "▸"}</span>
+      </button>
+      {open && (
+        <div className="finding-evidence">
+          {finding.evidence_redacted && (
+            <span className="badge sev-medium" style={{ marginBottom: 8 }}>
+              evidence redacted
+            </span>
+          )}
+          {finding.evidence || "No evidence recorded."}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DropZone({
+  disabled,
+  onFile,
+}: {
+  disabled?: boolean;
+  onFile: (file: File) => void;
+}) {
+  const [dragging, setDragging] = useState(false);
+  return (
+    <label
+      className={`dropzone${dragging ? " dragover" : ""}${disabled ? " disabled" : ""}`}
+      onDragOver={(e) => {
+        e.preventDefault();
+        if (!disabled) setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setDragging(false);
+        if (!disabled) {
+          const file = e.dataTransfer.files?.[0];
+          if (file) onFile(file);
+        }
+      }}
+    >
+      <input
+        type="file"
+        accept=".pdf,.docx,.csv"
+        disabled={disabled}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) onFile(file);
+          e.target.value = "";
+        }}
+      />
+      <svg className="drop-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M12 16V5m0 0l-4 4m4-4l4 4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+        <path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+      </svg>
+      <span className="drop-title">{disabled ? "Uploading…" : "Drag & drop a report here"}</span>
+      <span className="drop-sub">or click to browse · PDF, DOCX or CSV · up to 50 MB</span>
+    </label>
+  );
+}
+
+function FileIcon({ filename }: { filename: string }) {
+  const ext = filename.toLowerCase().endsWith(".pdf")
+    ? "pdf"
+    : filename.toLowerCase().endsWith(".docx")
+      ? "doc"
+      : filename.toLowerCase().endsWith(".csv")
+        ? "csv"
+        : "file";
+  return <span className={`file-icon fi-${ext}`}>{ext.toUpperCase()}</span>;
+}
+
+function DocStepper({ doc }: { doc: DocumentRow }) {
+  const ingested = doc.page_count != null;
+  const steps = [
+    { label: "Uploaded", state: "done" as const },
+    {
+      label: ingested ? `Ingested (${doc.page_count} pages)` : "Not ingested",
+      state: ingested ? ("done" as const) : ("todo" as const),
+    },
+    { label: stepLabel(doc.status), state: stepState(doc.status) },
+  ];
+  return (
+    <span className="stepper">
+      {steps.map((s, i) => (
+        <span key={i} className={`step ${s.state}`}>
+          <span className="step-dot" />
+          {s.label}
+        </span>
+      ))}
+      {doc.injection_flags.length > 0 && (
+        <span className="badge sev-high">{doc.injection_flags.length} injection flag(s)</span>
+      )}
+    </span>
+  );
+}
+
+function stepLabel(status: string): string {
+  if (status === "extracted") return "Extracted";
+  if (status === "extracting") return "Extracting…";
+  if (status === "failed") return "Extraction failed";
+  return "Not extracted";
+}
+
+function stepState(status: string): "done" | "active" | "todo" | "error" {
+  if (status === "extracted") return "done";
+  if (status === "extracting") return "active";
+  if (status === "failed") return "error";
+  return "todo";
 }
 
 export default function ProjectPage({
@@ -319,48 +491,56 @@ export default function ProjectPage({
             Ingest parses text with page/section locations; extraction turns items
             into structured findings via the LLM.
           </div>
-          <div className="row">
-            <input
-              type="file"
-              accept=".pdf,.docx,.csv"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                if (file) void upload(file);
-                e.target.value = "";
-              }}
-            />
-            {canRun && <span className="meta">Upload, ingest and extract are analyst/admin actions.</span>}
-          </div>
+          {canRun ? (
+            <DropZone disabled={busy === "upload"} onFile={(f) => void upload(f)} />
+          ) : (
+            <div className="meta">Upload, ingest and extract are analyst/admin actions.</div>
+          )}
           {docs.length === 0 ? (
             <div className="empty">No documents uploaded yet.</div>
           ) : (
-            <ul className="entity-list">
+            <ul className="entity-list doc-list">
               {docs.map((d) => (
-                <li key={d.id}>
-                  <span>
-                    {d.filename}
-                    <span className="meta">
-                      {d.status}
-                      {d.injection_flags.length > 0 && ` · ${d.injection_flags.length} injection flag(s)`}
-                      {d.page_count != null && ` · ${d.page_count} pages`}
+                <li key={d.id} className="doc-row">
+                  <span className="doc-main">
+                    <FileIcon filename={d.filename} />
+                    <span className="doc-info">
+                      <span className="doc-name">{d.filename}</span>
+                      <DocStepper doc={d} />
                     </span>
                   </span>
                   {canRun && (
                     <span className="actions">
-                      <ActionButton
-                        label="Ingest"
-                        busy={busy === `ingest-${d.id}`}
-                        onClick={() =>
-                          run(`ingest-${d.id}`, () => api(`/api/documents/${d.id}/ingest`, { method: "POST" }), "Ingested.")
-                        }
-                      />
-                      <ActionButton
-                        label="Extract findings"
-                        busy={busy === `extract-${d.id}`}
-                        onClick={() =>
-                          run(`extract-${d.id}`, () => api(`/api/documents/${d.id}/extract`, { method: "POST" }), "Findings extracted.")
-                        }
-                      />
+                      {d.status !== "extracted" && (
+                        <>
+                          {d.page_count == null && (
+                            <ActionButton
+                              label="Ingest"
+                              busy={busy === `ingest-${d.id}`}
+                              onClick={() =>
+                                run(`ingest-${d.id}`, () => api(`/api/documents/${d.id}/ingest`, { method: "POST" }), "Ingested.")
+                              }
+                            />
+                          )}
+                          <ActionButton
+                            label={d.page_count == null ? "Ingest + Extract" : "Extract findings"}
+                            variant={d.page_count != null ? "primary" : "ghost"}
+                            busy={busy === `extract-${d.id}`}
+                            onClick={() =>
+                              run(
+                                `extract-${d.id}`,
+                                async () => {
+                                  if (d.page_count == null) {
+                                    await api(`/api/documents/${d.id}/ingest`, { method: "POST" });
+                                  }
+                                  await api(`/api/documents/${d.id}/extract`, { method: "POST" });
+                                },
+                                "Findings extracted.",
+                              )
+                            }
+                          />
+                        </>
+                      )}
                     </span>
                   )}
                 </li>
@@ -375,28 +555,16 @@ export default function ProjectPage({
           <h2>Extracted findings</h2>
           <div className="subtitle">
             Every finding keeps its source references — page and section in the
-            original report.
+            original report. Click a row to see the evidence.
           </div>
           {findings.length === 0 ? (
             <div className="empty">No findings yet. Ingest and extract a document first.</div>
           ) : (
-            <ul className="entity-list">
+            <div className="finding-list">
               {findings.map((f) => (
-                <li key={f.id}>
-                  <span>
-                    <span className={severityBadge(f.severity_stated)}>{f.severity_stated}</span>{" "}
-                    {f.title}
-                    <span className="meta">
-                      {f.affected_asset}
-                      {f.cvss_score != null && ` · CVSS ${f.cvss_score}`}
-                      {f.evidence_redacted && " · evidence redacted"}
-                      {f.source_ref.pages?.length ? ` · p. ${f.source_ref.pages.join(", ")}` : ""}
-                      {f.source_ref.sections?.length ? ` · § ${f.source_ref.sections.join(", ")}` : ""}
-                    </span>
-                  </span>
-                </li>
+                <FindingItem key={f.id} finding={f} />
               ))}
-            </ul>
+            </div>
           )}
         </div>
       )}
@@ -496,16 +664,21 @@ export default function ProjectPage({
               <div className="kv">
                 <div><span className="k">Likelihood</span><span className="v">{s.likelihood_level}</span></div>
                 <div><span className="k">Confidence</span><span className="v">{s.confidence}</span></div>
-                <div>
-                  <span className="k">Financial exposure</span>
-                  <span className="v">
-                    {s.content?.impact?.financial_range
-                      ? `${money(s.content.impact.financial_range.low)} – ${money(s.content.impact.financial_range.likely)} – ${money(s.content.impact.financial_range.high)} / yr (${s.content.impact.financial_range.confidence} confidence)`
-                      : "Not quantified with the context available"}
-                  </span>
-                </div>
                 <div><span className="k">Affected function</span><span className="v">{s.content?.business_function_affected || "—"}</span></div>
               </div>
+              {s.content?.impact?.financial_range ? (
+                <div className="statement-range">
+                  <span className="k">Financial exposure (annualized)</span>
+                  <RangeBar
+                    range={s.content.impact.financial_range}
+                    max={Math.max(...statements.map((x) => x.content?.impact?.financial_range?.high ?? 0), 1)}
+                  />
+                </div>
+              ) : (
+                <div className="kv">
+                  <div><span className="k">Financial exposure</span><span className="v">Not quantified with the context available</span></div>
+                </div>
+              )}
               {s.content?.impact?.regulatory_exposure && (
                 <p className="regulatory">Regulatory: {s.content.impact.regulatory_exposure}</p>
               )}
@@ -774,37 +947,60 @@ function BoardTab({ projectId }: { projectId: string }) {
   if (!summary) return <div className="empty">Loading board summary…</div>;
 
   const counts = summary.counts;
+  const maxExposure = Math.max(
+    ...summary.risks.map((r) => r.financial_range?.high ?? 0),
+    1,
+  );
+  const reviewers = [...new Set(summary.risks.map((r) => r.approved_by).filter(Boolean))];
+
   return (
     <>
       <div className="card board-head">
-        <h2>Board Risk Summary</h2>
-        <div className="subtitle">
-          {summary.project_name} · generated {new Date(summary.generated_at).toLocaleDateString()} ·
-          {" "}{counts.statements_approved} approved risk{counts.statements_approved === 1 ? "" : "s"} from{" "}
-          {counts.findings} findings ({counts.statements_pending} pending review)
+        <div className="board-title-row">
+          <div>
+            <h2>Board Risk Summary</h2>
+            <div className="subtitle">
+              {summary.project_name} · generated {new Date(summary.generated_at).toLocaleDateString()}
+              {reviewers.length > 0 && ` · reviewed by ${reviewers.join(", ")}`}
+            </div>
+          </div>
+          <div className="board-actions">
+            <button
+              className="primary"
+              disabled={!summary.board_ready || busy === "pdf"}
+              onClick={() => void fetchPack("pdf")}
+            >
+              {busy === "pdf" ? "Preparing…" : "Download PDF"}
+            </button>
+            <button
+              className="ghost"
+              disabled={!summary.board_ready || busy === "docx"}
+              onClick={() => void fetchPack("docx")}
+            >
+              {busy === "docx" ? "Preparing…" : "Download DOCX"}
+            </button>
+          </div>
         </div>
-        <div className="row">
-          <button
-            className="primary"
-            disabled={!summary.board_ready || busy === "pdf"}
-            onClick={() => void fetchPack("pdf")}
-          >
-            {busy === "pdf" ? "Preparing…" : "Download PDF"}
-          </button>
-          <button
-            className="ghost"
-            disabled={!summary.board_ready || busy === "docx"}
-            onClick={() => void fetchPack("docx")}
-          >
-            {busy === "docx" ? "Preparing…" : "Download DOCX"}
-          </button>
-          <span className="meta">
-            Approved by{" "}
-            {summary.risks.length > 0
-              ? [...new Set(summary.risks.map((r) => r.approved_by).filter(Boolean))].join(", ")
-              : "—"}
-          </span>
+
+        <div className="stat-row">
+          <div className="stat">
+            <span className="stat-value">{counts.findings}</span>
+            <span className="stat-label">Source findings</span>
+          </div>
+          <div className="stat">
+            <span className="stat-value">{counts.confirmed_groups}</span>
+            <span className="stat-label">Confirmed groups</span>
+          </div>
+          <div className="stat ok">
+            <span className="stat-value">{counts.statements_approved}</span>
+            <span className="stat-label">Approved risks</span>
+          </div>
+          <div className="stat warn">
+            <span className="stat-value">{counts.statements_pending}</span>
+            <span className="stat-label">Pending review</span>
+          </div>
         </div>
+
         {!summary.board_ready && (
           <div className="error-banner">
             No approved risk statements yet — nothing is board-ready until a
@@ -813,56 +1009,71 @@ function BoardTab({ projectId }: { projectId: string }) {
         )}
       </div>
 
+      {summary.risks.length === 0 && (
+        <div className="card">
+          <div className="empty">No approved risks to show yet.</div>
+        </div>
+      )}
+
       {summary.risks.map((r, i) => (
-        <div className="statement-card board-risk" key={r.statement_id}>
-          <div className="statement-head">
-            <h3>
-              {i + 1}. {r.title}
-            </h3>
-            <span className="badge sev-high">{r.likelihood_level} likelihood</span>
-            <span className="badge">{r.confidence} confidence</span>
-            <span className="meta">
-              verification {r.verification.supported}/{r.verification.claims} · {r.source_finding_count} source finding(s)
-            </span>
-          </div>
-          <p className="what">{r.what_could_happen}</p>
-          <div className="kv">
-            <div>
-              <span className="k">Impact</span>
-              <span className="v">{r.impact_qualitative}</span>
-            </div>
-            <div>
-              <span className="k">Financial exposure</span>
-              <span className="v">
-                {r.financial_range
-                  ? `${money(r.financial_range.low)} – ${money(r.financial_range.likely)} – ${money(r.financial_range.high)} / yr (${r.financial_range.confidence})`
-                  : "Not quantified"}
+        <div className="board-card" key={r.statement_id}>
+          <div className="board-rank">{i + 1}</div>
+          <div className="board-body">
+            <div className="statement-head">
+              <h3>{r.title}</h3>
+              <LikelihoodDots level={r.likelihood_level} />
+              <span className="badge sev-high">{r.likelihood_level} likelihood</span>
+              <span className="badge">{r.confidence} confidence</span>
+              <span className="meta">
+                {r.verification.supported}/{r.verification.claims} claims supported ·{" "}
+                {r.source_finding_count} source finding(s)
               </span>
             </div>
-          </div>
-          {r.regulatory_exposure && (
-            <p className="regulatory">Regulatory: {r.regulatory_exposure}</p>
-          )}
-          <div className="options">
-            {r.decision_options.map((o) => (
-              <div className="option" key={o.option}>
-                <b>{o.option}</b>
-                <span>{o.cost}</span>
-                <span className="meta">
-                  effort {o.effort} · {o.timeline} · residual: {o.residual_risk}
-                </span>
+            <p className="what">{r.what_could_happen}</p>
+            <div className="board-grid">
+              <div className="board-cell">
+                <span className="k">Impact</span>
+                <span className="v">{r.impact_qualitative}</span>
               </div>
-            ))}
-          </div>
-          {r.missing_context.length > 0 && (
-            <div className="chips">
-              {r.missing_context.slice(0, 4).map((m) => (
-                <span className="chip warn" key={m}>
-                  {m}
-                </span>
-              ))}
+              <div className="board-cell">
+                <span className="k">Financial exposure (annualized)</span>
+                {r.financial_range ? (
+                  <RangeBar range={r.financial_range} max={maxExposure} />
+                ) : (
+                  <span className="v muted-v">Not quantified with the context available</span>
+                )}
+              </div>
             </div>
-          )}
+            {r.regulatory_exposure && (
+              <p className="regulatory">Regulatory: {r.regulatory_exposure}</p>
+            )}
+            {r.missing_context.length > 0 && (
+              <div className="chips">
+                {r.missing_context.slice(0, 4).map((m) => (
+                  <span className="chip warn" key={m}>
+                    {m}
+                  </span>
+                ))}
+                {r.missing_context.length > 4 && (
+                  <span className="chip">+{r.missing_context.length - 4} more</span>
+                )}
+              </div>
+            )}
+            <details className="board-options">
+              <summary>Decision options</summary>
+              <div className="options">
+                {r.decision_options.map((o) => (
+                  <div className="option" key={o.option}>
+                    <b>{o.option}</b>
+                    <span>{o.cost}</span>
+                    <span className="meta">
+                      effort {o.effort} · {o.timeline} · residual: {o.residual_risk}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </details>
+          </div>
         </div>
       ))}
     </>
