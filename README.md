@@ -1,4 +1,4 @@
-# AI Board Lens
+# Executive Board Lens
 
 A **Business Risk Translation Platform**: ingests technical security artifacts
 (pentest reports, red team findings, audit results, scanner output) and produces

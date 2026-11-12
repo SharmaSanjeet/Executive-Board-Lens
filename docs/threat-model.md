@@ -1,4 +1,4 @@
-# AI Board Lens — STRIDE Threat Model
+# Executive Board Lens — STRIDE Threat Model
 
 Scope: the MVP as deployed by `docker-compose.yml` (single tenant, local Docker,
 browser frontend + FastAPI backend + Postgres + local file storage, Claude via

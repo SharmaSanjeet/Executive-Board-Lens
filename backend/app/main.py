@@ -14,7 +14,7 @@ from app.api import (
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="AI Board Lens", version="0.1.0")
+    app = FastAPI(title="Executive Board Lens", version="0.1.0")
     app.include_router(auth.router)
     app.include_router(users.router)
     app.include_router(projects.router)

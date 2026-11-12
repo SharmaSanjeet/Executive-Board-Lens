@@ -64,7 +64,7 @@ export default function App() {
       <div className="login-wrap">
         <div className="login-brand">
           <Logo size={34} />
-          <h1>AI Board Lens</h1>
+          <h1>Executive Board Lens</h1>
         </div>
         <p className="login-sub">Technical security findings, translated into board-ready risk.</p>
         <form onSubmit={handleLogin}>
@@ -109,7 +109,7 @@ export default function App() {
       <div className="topbar">
         <span className="brand">
           <Logo />
-          AI Board Lens
+          Executive Board Lens
         </span>
         <nav>
           <button
