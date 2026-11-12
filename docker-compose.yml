@@ -20,6 +20,12 @@ services:
       ABL_JWT_SECRET: ${ABL_JWT_SECRET:?Set ABL_JWT_SECRET in .env}
       ABL_ADMIN_EMAIL: ${ABL_ADMIN_EMAIL:-admin@example.com}
       ABL_ADMIN_PASSWORD: ${ABL_ADMIN_PASSWORD:?Set ABL_ADMIN_PASSWORD in .env}
+      ABL_STORAGE_DIR: /data/documents
+      ABL_ANTHROPIC_API_KEY: ${ABL_ANTHROPIC_API_KEY:-}
+      ABL_ANTHROPIC_BASE_URL: ${ABL_ANTHROPIC_BASE_URL:-https://api.anthropic.com}
+      ABL_LLM_MODEL: ${ABL_LLM_MODEL:-claude-sonnet-4-5}
+    volumes:
+      - documents:/data/documents
     depends_on:
       db:
         condition: service_healthy
@@ -35,3 +41,4 @@ services:
 
 volumes:
   pgdata:
+  documents:

@@ -1,0 +1,148 @@
+{
+  "pentest_report.pdf": [
+    {
+      "title": "SQL Injection in Payment Checkout API",
+      "affected_asset": "api.payments.meridianretail.com",
+      "severity": "Critical",
+      "cvss_score": 9.8,
+      "page": 4
+    },
+    {
+      "title": "Customer PII Exposed in Unauthenticated Storage Bucket",
+      "affected_asset": "storage.meridianretail.com/customer-exports",
+      "severity": "Critical",
+      "cvss_score": null,
+      "page": 5
+    },
+    {
+      "title": "MFA Enforcement Bypass on VPN Gateway",
+      "affected_asset": "vpn.meridianretail.com",
+      "severity": "High",
+      "cvss_score": 8.1,
+      "page": 6
+    },
+    {
+      "title": "Default Credentials on Internal Admin Console",
+      "affected_asset": "admin-console.meridianretail.com",
+      "severity": "High",
+      "cvss_score": 8.8,
+      "page": 7
+    },
+    {
+      "title": "Outdated TLS 1.0 on Legacy Partner Portal",
+      "affected_asset": "partners-legacy.meridianretail.com",
+      "severity": "Medium",
+      "cvss_score": 5.3,
+      "page": 8
+    },
+    {
+      "title": "Missing Rate Limiting on Login Endpoint",
+      "affected_asset": "auth.meridianretail.com",
+      "severity": "Medium",
+      "cvss_score": 6.5,
+      "page": 9
+    },
+    {
+      "title": "Verbose Error Messages Leak Stack Traces",
+      "affected_asset": "api.payments.meridianretail.com",
+      "severity": "Low",
+      "cvss_score": 3.7,
+      "page": 10
+    },
+    {
+      "title": "No Automated Patch Management on Perimeter Firewalls",
+      "affected_asset": "fw-cluster-01.meridianretail.com",
+      "severity": "Medium",
+      "cvss_score": null,
+      "page": 11
+    }
+  ],
+  "pentest_report.docx": [
+    {
+      "title": "SQL Injection in Payment Checkout API",
+      "affected_asset": "api.payments.meridianretail.com",
+      "severity": "Critical",
+      "cvss_score": 9.8,
+      "section": "Finding 1: SQL Injection in Payment Checkout API"
+    },
+    {
+      "title": "Customer PII Exposed in Unauthenticated Storage Bucket",
+      "affected_asset": "storage.meridianretail.com/customer-exports",
+      "severity": "Critical",
+      "cvss_score": null,
+      "section": "Finding 2: Customer PII Exposed in Unauthenticated Storage Bucket"
+    },
+    {
+      "title": "MFA Enforcement Bypass on VPN Gateway",
+      "affected_asset": "vpn.meridianretail.com",
+      "severity": "High",
+      "cvss_score": 8.1,
+      "section": "Finding 3: MFA Enforcement Bypass on VPN Gateway"
+    },
+    {
+      "title": "Default Credentials on Internal Admin Console",
+      "affected_asset": "admin-console.meridianretail.com",
+      "severity": "High",
+      "cvss_score": 8.8,
+      "section": "Finding 4: Default Credentials on Internal Admin Console"
+    },
+    {
+      "title": "Outdated TLS 1.0 on Legacy Partner Portal",
+      "affected_asset": "partners-legacy.meridianretail.com",
+      "severity": "Medium",
+      "cvss_score": 5.3,
+      "section": "Finding 5: Outdated TLS 1.0 on Legacy Partner Portal"
+    },
+    {
+      "title": "Missing Rate Limiting on Login Endpoint",
+      "affected_asset": "auth.meridianretail.com",
+      "severity": "Medium",
+      "cvss_score": 6.5,
+      "section": "Finding 6: Missing Rate Limiting on Login Endpoint"
+    }
+  ],
+  "scanner_findings.csv": [
+    {
+      "title": "TLS Version 1.0 Protocol Detection",
+      "affected_asset": "fw-edge-01.meridianretail.com",
+      "severity": "Medium",
+      "cvss_score": 5.3,
+      "section": "Network"
+    },
+    {
+      "title": "SSL Self-Signed Certificate",
+      "affected_asset": "vpn-gw-02.meridianretail.com",
+      "severity": "Low",
+      "cvss_score": null,
+      "section": "Network"
+    },
+    {
+      "title": "Apache Struts Remote Code Execution",
+      "affected_asset": "intranet.meridianretail.com",
+      "severity": "Critical",
+      "cvss_score": 9.8,
+      "section": "Web Application"
+    },
+    {
+      "title": "Cross-Site Scripting in Search Parameter",
+      "affected_asset": "shop.meridianretail.com",
+      "severity": "High",
+      "cvss_score": 7.1,
+      "section": "Web Application"
+    },
+    {
+      "title": "PostgreSQL Default Account 'postgres' Enabled",
+      "affected_asset": "db-prod-04.meridianretail.com",
+      "severity": "High",
+      "cvss_score": 8.1,
+      "section": "Database"
+    },
+    {
+      "title": "SMB Signing Not Required",
+      "affected_asset": "file-server-01.meridianretail.com",
+      "severity": "Medium",
+      "cvss_score": 5.3,
+      "section": "Host"
+    }
+  ]
+}

@@ -11,6 +11,10 @@ class Settings(BaseSettings):
     admin_email: str = "admin@example.com"
     admin_password: str = "admin-change-me"
     tenant_name: str = "Default Tenant"
+    storage_dir: str = "./.data/documents"
+    anthropic_api_key: str = ""
+    anthropic_base_url: str = "https://api.anthropic.com"
+    llm_model: str = "claude-sonnet-4-5"
 
     model_config = {"env_prefix": "ABL_"}
 
