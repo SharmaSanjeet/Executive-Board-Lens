@@ -1,7 +1,7 @@
 import enum
 from datetime import datetime
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 from app.models import Role
 
@@ -103,3 +103,125 @@ class ExtractedFinding(BaseModel):
 
 class ExtractionBatch(BaseModel):
     findings: list[ExtractedFinding]
+
+
+# --- Business context ---
+
+class AssetCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    criticality: str = ""
+    owner: str = ""
+    description: str = ""
+
+
+class AssetOut(AssetCreate):
+    id: str
+
+    model_config = {"from_attributes": True}
+
+
+class ProcessCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    owner: str = ""
+    description: str = ""
+
+
+class ProcessOut(ProcessCreate):
+    id: str
+
+    model_config = {"from_attributes": True}
+
+
+class RevenueStreamCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    currency: str = "USD"
+    annual_value_low: int | None = None
+    annual_value_likely: int | None = None
+    annual_value_high: int | None = None
+
+
+class RevenueStreamOut(RevenueStreamCreate):
+    id: str
+
+    model_config = {"from_attributes": True}
+
+
+class DataTypeCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    description: str = ""
+
+
+class DataTypeOut(DataTypeCreate):
+    id: str
+
+    model_config = {"from_attributes": True}
+
+
+class RegulationCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    disclosure_requirements: str = ""
+
+
+class RegulationOut(RegulationCreate):
+    id: str
+
+    model_config = {"from_attributes": True}
+
+
+class LinkCreate(BaseModel):
+    asset_id: str | None = None
+    process_id: str | None = None
+    revenue_stream_id: str | None = None
+    data_type_id: str | None = None
+    regulation_id: str | None = None
+
+    @model_validator(mode="after")
+    def check_at_least_two(self):
+        filled = [
+            f for f in (self.asset_id, self.process_id, self.revenue_stream_id,
+                        self.data_type_id, self.regulation_id) if f
+        ]
+        if len(filled) < 2:
+            raise ValueError("A link must connect at least two entities")
+        return self
+
+
+class LinkOut(BaseModel):
+    id: str
+    asset_id: str | None
+    process_id: str | None
+    revenue_stream_id: str | None
+    data_type_id: str | None
+    regulation_id: str | None
+
+    model_config = {"from_attributes": True}
+
+
+class AppetiteCreate(BaseModel):
+    dimension: str = Field(min_length=1, max_length=64)
+    threshold: str
+    description: str = ""
+
+
+class AppetiteOut(AppetiteCreate):
+    id: str
+
+    model_config = {"from_attributes": True}
+
+
+class MaterialityCreate(BaseModel):
+    dimension: str = Field(min_length=1, max_length=64)
+    value: str
+
+
+class MaterialityOut(MaterialityCreate):
+    id: str
+
+    model_config = {"from_attributes": True}
+
+
+class ImportReport(BaseModel):
+    created: dict[str, int]
+    updated: dict[str, int]
+    links_created: int
+    errors: list[str]

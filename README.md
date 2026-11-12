@@ -10,7 +10,7 @@ source finding.
 
 ## Status
 
-Phase 2 (ingestion + extraction) complete. See "Current state" below.
+Phase 3 (business context) complete. See "Current state" below.
 
 ## Core principles
 
@@ -111,7 +111,7 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
 
 **Working:**
 - Docker Compose stack (db, api, web) with migrations and admin bootstrap
-- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (55 passing)
+- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (93 passing)
 - Audit logging for logins, mutations, and pipeline actions
 - Document upload (PDF/DOCX/CSV) with content-addressed storage and SHA-256
 - Ingestion with location metadata: PDF page-level, DOCX heading-section-level,
@@ -123,10 +123,19 @@ Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
 - Findings API with tenant isolation
 - Eval harness + synthetic samples in `/samples` with expected outputs
 - Minimal web login page
+- Business context model: full CRUD API for assets, processes, revenue
+  streams, data types, regulations, context links, risk appetite and
+  materiality thresholds
+- Context import: JSON (entities + links by name) and CSV (rows with a
+  "type" column); idempotent upserts by natural key; per-row error reporting
+- Context matching service: resolves a finding's affected asset to business
+  context (exact / normalized / token-overlap matching) with explicit
+  `missing` categories — the foundation for risk translation
+- Questionnaire UI: context page with per-entity add/remove forms, file
+  import, and import report display
 
 **Stubbed:**
-- Web UI beyond login (audience views, review queue come in Phases 3–5)
-- Pipeline stages after extraction: grouping/chaining, context, translation,
+- Pipeline stages after extraction: grouping/chaining, translation,
   quantification, verification, rendering, approval workflow
 - Extraction requires an Anthropic API key (`ABL_ANTHROPIC_API_KEY`); without
   it the extract endpoint returns 503 with a clear message

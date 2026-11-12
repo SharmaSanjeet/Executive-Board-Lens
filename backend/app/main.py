@@ -1,6 +1,6 @@
 from fastapi import FastAPI
 
-from app.api import auth, documents, findings, projects, users
+from app.api import auth, context, documents, findings, projects, users
 
 
 def create_app() -> FastAPI:
@@ -10,6 +10,7 @@ def create_app() -> FastAPI:
     app.include_router(projects.router)
     app.include_router(documents.router)
     app.include_router(findings.router)
+    app.include_router(context.context_router)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict:
