@@ -102,6 +102,45 @@ def _risk_entry(db: Session, statement: RiskStatement, reviewer: str | None) -> 
     }
 
 
+def _timeline(approved: list[RiskStatement]) -> list[dict]:
+    """Approval timeline: cumulative count and financial exposure of the
+    approved risk register over time. Multiple approved versions of the same
+    statement_key are collapsed to the latest; the earlier approval date is
+    kept so the register's history is preserved."""
+    latest: dict[str, RiskStatement] = {}
+    first_approved: dict[str, datetime] = {}
+    for s in approved:
+        when = s.approved_at or s.created_at
+        key = s.statement_key
+        if key not in first_approved or when < first_approved[key]:
+            first_approved[key] = when
+        if key not in latest or s.version > latest[key].version:
+            latest[key] = s
+
+    ordered = sorted(
+        latest.values(), key=lambda s: first_approved[s.statement_key]
+    )
+    events = []
+    cumulative = {"count": 0, "quantified": 0, "low": 0, "likely": 0, "high": 0}
+    for s in ordered:
+        content = s.content or {}
+        rng = (content.get("impact") or {}).get("financial_range")
+        cumulative["count"] += 1
+        if rng:
+            cumulative["quantified"] += 1
+            cumulative["low"] += rng.get("low") or 0
+            cumulative["likely"] += rng.get("likely") or 0
+            cumulative["high"] += rng.get("high") or 0
+        events.append({
+            "date": first_approved[s.statement_key].isoformat(),
+            "title": s.title,
+            "likelihood_level": s.likelihood_level,
+            "financial_range": rng,
+            "cumulative": dict(cumulative),
+        })
+    return events
+
+
 def build_board_summary(db: Session, project: Project) -> dict:
     """Board view: only approved statements, ranked; pending work is counted,
     never shown as risk."""
@@ -155,4 +194,5 @@ def build_board_summary(db: Session, project: Project) -> dict:
             "statements_approved": len(approved),
         },
         "risks": risks,
+        "timeline": _timeline(approved),
     }

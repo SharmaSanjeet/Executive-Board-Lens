@@ -179,6 +179,83 @@ def test_board_summary_other_tenant_404(client, tokens, project):
     assert response.status_code == status.HTTP_404_NOT_FOUND
 
 
+def test_timeline_accumulates_count_and_exposure(
+    session, tenant_a, users, project
+):
+    from datetime import datetime, timezone
+
+    first = make_statement(
+        session, project, "finding-f1", TITLE_A,
+        financial={"low": 100_000, "likely": 250_000, "high": 500_000,
+                   "confidence": "low", "assumptions": []},
+    )
+    approve(session, first, users["reviewer"])
+    first.approved_at = datetime(2026, 1, 15, tzinfo=timezone.utc)
+    session.commit()
+
+    second = make_statement(session, project, "finding-f2", TITLE_B)
+    approve(session, second, users["reviewer"])
+    second.approved_at = datetime(2026, 3, 2, tzinfo=timezone.utc)
+    session.commit()
+
+    summary = build_board_summary(session, project)
+    timeline = summary["timeline"]
+
+    assert [e["title"] for e in timeline] == [TITLE_A, TITLE_B]
+    assert timeline[0]["cumulative"] == {
+        "count": 1, "quantified": 1,
+        "low": 100_000, "likely": 250_000, "high": 500_000,
+    }
+    # second statement has no financial range: totals unchanged, count grows
+    assert timeline[1]["cumulative"] == {
+        "count": 2, "quantified": 1,
+        "low": 100_000, "likely": 250_000, "high": 500_000,
+    }
+    assert timeline[0]["date"].startswith("2026-01-15")
+    assert timeline[1]["date"].startswith("2026-03-02")
+
+
+def test_timeline_collapses_versions_to_latest(
+    session, tenant_a, users, project
+):
+    from datetime import datetime, timezone
+
+    from app.review import edit_statement
+    from app.schemas import StatementEditRequest
+
+    first = make_statement(
+        session, project, "finding-f1", TITLE_A,
+        financial={"low": 100_000, "likely": 250_000, "high": 500_000,
+                   "confidence": "low", "assumptions": []},
+    )
+    approve(session, first, users["reviewer"])
+    first.approved_at = datetime(2026, 1, 10, tzinfo=timezone.utc)
+    session.commit()
+
+    second = edit_statement(
+        session, first, users["reviewer"],
+        StatementEditRequest(title="Refined title", likelihood_level="low"),
+    )
+    approve(session, second, users["reviewer"])
+
+    summary = build_board_summary(session, project)
+    timeline = summary["timeline"]
+
+    assert len(timeline) == 1
+    assert timeline[0]["title"] == "Refined title"
+    assert timeline[0]["likelihood_level"] == "low"
+    # the register's history starts at the first approval date
+    assert timeline[0]["date"].startswith("2026-01-10")
+
+
+def test_timeline_empty_without_approvals(session, tenant_a, project):
+    make_statement(session, project, "finding-f1", TITLE_A,
+                   status=StatementStatus.in_review)
+
+    summary = build_board_summary(session, project)
+    assert summary["timeline"] == []
+
+
 def test_board_pack_pdf_renders_approved_risk_with_sources(
     session, tenant_a, users, project
 ):

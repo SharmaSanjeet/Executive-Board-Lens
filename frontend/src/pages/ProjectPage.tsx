@@ -112,6 +112,20 @@ interface BoardRisk {
   approved_by: string | null;
 }
 
+interface TimelineEvent {
+  date: string;
+  title: string;
+  likelihood_level: string;
+  financial_range: FinancialRange | null;
+  cumulative: {
+    count: number;
+    quantified: number;
+    low: number;
+    likely: number;
+    high: number;
+  };
+}
+
 interface BoardSummary {
   project_name: string;
   generated_at: string;
@@ -124,6 +138,7 @@ interface BoardSummary {
     statements_approved: number;
   };
   risks: BoardRisk[];
+  timeline: TimelineEvent[];
 }
 
 const SEVERITY_CLASS: Record<string, string> = {
@@ -1122,6 +1137,113 @@ function ReviewTab({
   );
 }
 
+function shortMoney(v: number): string {
+  if (v >= 1_000_000) return `$${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 1_000) return `$${Math.round(v / 1_000)}K`;
+  return `$${v}`;
+}
+
+function TrendChart({ timeline }: { timeline: TimelineEvent[] }) {
+  const W = 640;
+  const H = 200;
+  const PAD = { top: 14, right: 18, bottom: 30, left: 62 };
+  const innerW = W - PAD.left - PAD.right;
+  const innerH = H - PAD.top - PAD.bottom;
+  const maxY = Math.max(
+    ...timeline.map((e) => e.cumulative.high),
+    1,
+  );
+  const n = timeline.length;
+  const x = (i: number) =>
+    PAD.left + (n === 1 ? innerW / 2 : (i / (n - 1)) * innerW);
+  const y = (v: number) => PAD.top + innerH - (v / maxY) * innerH;
+
+  const band = [
+    ...timeline.map((e, i) => `${x(i)},${y(e.cumulative.high)}`),
+    ...[...timeline].reverse().map((e, i) => `${x(n - 1 - i)},${y(e.cumulative.low)}`),
+  ].join(" ");
+  const likelyLine = timeline
+    .map((e, i) => `${x(i)},${y(e.cumulative.likely)}`)
+    .join(" ");
+
+  const gridValues = [0, Math.round(maxY / 2), maxY];
+  const labelEvery = n <= 8 ? 1 : Math.ceil(n / 6);
+
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="trend-chart" role="img"
+      aria-label="Cumulative approved risk exposure over time">
+      {gridValues.map((v) => (
+        <g key={v}>
+          <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)}
+            className="trend-grid" />
+          <text x={PAD.left - 8} y={y(v) + 4} className="trend-axis"
+            textAnchor="end">{shortMoney(v)}</text>
+        </g>
+      ))}
+      <polygon points={band} className="trend-band" />
+      <polyline points={likelyLine} className="trend-line" />
+      {timeline.map((e, i) => (
+        <circle key={i} cx={x(i)} cy={y(e.cumulative.likely)} r="4"
+          className="trend-dot" />
+      ))}
+      {timeline.map((e, i) =>
+        i % labelEvery === 0 || i === n - 1 ? (
+          <text key={`l${i}`} x={x(i)} y={H - 8} className="trend-axis"
+            textAnchor="middle">
+            {new Date(e.date).toLocaleDateString(undefined,
+              { month: "short", year: "2-digit" })}
+          </text>
+        ) : null,
+      )}
+    </svg>
+  );
+}
+
+function TrendSection({ timeline }: { timeline: TimelineEvent[] }) {
+  const last = timeline[timeline.length - 1];
+  return (
+    <div className="card trend-card">
+      <h2>Risk trend</h2>
+      <div className="subtitle">
+        Cumulative financial exposure of approved risk statements over time.
+        The shaded band is the low–high FAIR range; the line is the likely
+        value.
+      </div>
+      {timeline.length === 0 ? (
+        <div className="empty">No approvals yet — the trend appears as reviewers approve statements.</div>
+      ) : (
+        <>
+          <TrendChart timeline={timeline} />
+          <div className="trend-summary">
+            <span className="k">Register today</span>
+            <span className="v">
+              {last.cumulative.count} approved risk{last.cumulative.count === 1 ? "" : "s"}
+              {last.cumulative.quantified > 0 &&
+                ` · likely exposure ${money(last.cumulative.likely)}/yr (range ${shortMoney(last.cumulative.low)}–${shortMoney(last.cumulative.high)})`}
+            </span>
+          </div>
+          <ul className="trend-events">
+            {timeline.map((e, i) => (
+              <li key={i}>
+                <span className="trend-date">
+                  {new Date(e.date).toLocaleDateString()}
+                </span>
+                <span className="trend-title">{e.title}</span>
+                <span className="meta">
+                  {e.cumulative.count} approved
+                  {e.financial_range
+                    ? ` · +${shortMoney(e.financial_range.likely)} likely/yr`
+                    : " · not quantified"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+    </div>
+  );
+}
+
 function BoardTab({ projectId }: { projectId: string }) {
   const [summary, setSummary] = useState<BoardSummary | null>(null);
   const [error, setError] = useState("");
@@ -1220,6 +1342,8 @@ function BoardTab({ projectId }: { projectId: string }) {
           </div>
         )}
       </div>
+
+      <TrendSection timeline={summary.timeline} />
 
       {summary.risks.length === 0 && (
         <div className="card">
