@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, clearToken, getToken, login } from "./api";
+import { api, clearToken, getRole, getToken, login } from "./api";
 import ContextPage from "./pages/ContextPage";
 import ProjectPage from "./pages/ProjectPage";
 
@@ -50,6 +50,22 @@ export default function App() {
   async function loadProjects() {
     try {
       setProjects(await api<Project[]>("/api/projects"));
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function deleteProject(project: Project) {
+    const confirmed = window.confirm(
+      `Delete "${project.name}"? This permanently removes its documents, ` +
+        "findings, groups and risk statements. This cannot be undone.",
+    );
+    if (!confirmed) return;
+    setError("");
+    try {
+      await api(`/api/projects/${project.id}`, { method: "DELETE" });
+      if (selected?.id === project.id) setSelected(null);
+      await loadProjects();
     } catch (err) {
       setError((err as Error).message);
     }
@@ -163,7 +179,20 @@ export default function App() {
                       {p.name}
                       {p.description && <span className="meta">{p.description}</span>}
                     </span>
-                    <span className="meta">Open →</span>
+                    <span className="actions">
+                      <span className="meta">Open →</span>
+                      {getRole() === "admin" && (
+                        <button
+                          className="ghost danger"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            void deleteProject(p);
+                          }}
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </span>
                   </li>
                 ))}
               </ul>
