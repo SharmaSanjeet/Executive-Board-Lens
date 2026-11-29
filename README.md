@@ -56,6 +56,23 @@ Set in `.env`:
   ABL_LLM_MODEL=anthropic/claude-sonnet-4.5
   ```
 
+- **Local Ollama (free, offline)**: `docker compose up -d litellm` starts a
+  LiteLLM proxy (service in `docker-compose.yml`, model in
+  `litellm-config.yaml`) that bridges the app's Anthropic-protocol client to
+  Ollama on the host, with Ollama JSON mode forced so every response is
+  parseable:
+
+  ```
+  ABL_ANTHROPIC_API_KEY=<LITELLM_MASTER_KEY from .env>
+  ABL_ANTHROPIC_BASE_URL=http://litellm:4000
+  ABL_LLM_MODEL=local-board-lens
+  ```
+
+  Verified end-to-end with `ollama/llama3.1:8b` on an 8 GB GPU:
+  translation produces schema-valid, board-readable statements. A small
+  local model is less consistent than a frontier model — spot-check drafts
+  before approving them.
+
 Without a key, the LLM stages return 503 with a clear message; upload, ingest,
 context, review and board-pack features work without it (use
 `seed_demo.py` for keyless UI exploration).

@@ -1,0 +1,11 @@
+model_list:
+  - model_name: local-board-lens
+    litellm_params:
+      model: ollama/llama3.1:8b
+      api_base: http://host.docker.internal:11434
+      response_format:
+        type: json_object
+      num_ctx: 8192
+
+litellm_settings:
+  drop_params: true

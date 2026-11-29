@@ -13,6 +13,21 @@ services:
       timeout: 3s
       retries: 10
 
+  litellm:
+    image: ghcr.io/berriai/litellm:main-stable
+    command: --config /app/config.yaml --port 4000
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Set LITELLM_MASTER_KEY in .env}
+    volumes:
+      - ./litellm-config.yaml:/app/config.yaml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://localhost:4000/health/liveliness')\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
   api:
     build: ./backend
     environment:
@@ -28,6 +43,8 @@ services:
       - documents:/data/documents
     depends_on:
       db:
+        condition: service_healthy
+      litellm:
         condition: service_healthy
     ports:
       - "8000:8000"

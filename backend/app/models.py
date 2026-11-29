@@ -299,7 +299,7 @@ class RiskStatement(Base):
     tenant_id: Mapped[str] = mapped_column(String(32), ForeignKey("tenants.id"), nullable=False)
     project_id: Mapped[str] = mapped_column(String(32), ForeignKey("projects.id"), nullable=False, index=True)
     group_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("finding_groups.id"))
-    statement_key: Mapped[str] = mapped_column(String(32), nullable=False)
+    statement_key: Mapped[str] = mapped_column(String(64), nullable=False)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
     title: Mapped[str] = mapped_column(Text, nullable=False)
     status: Mapped[StatementStatus] = mapped_column(default=StatementStatus.draft)
