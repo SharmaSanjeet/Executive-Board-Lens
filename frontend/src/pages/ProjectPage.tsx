@@ -490,11 +490,14 @@ function stepState(status: string): "done" | "active" | "todo" | "error" {
 export default function ProjectPage({
   project,
   onBack,
+  onOpenContext,
 }: {
   project: { id: string; name: string; description: string };
   onBack: () => void;
+  onOpenContext?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("documents");
+  const [onboardingDismissed, setOnboardingDismissed] = useState(false);
   const role = getRole();
   const canRun = role === "admin" || role === "analyst";
   const canDecide = canRun || role === "reviewer";
@@ -633,6 +636,41 @@ export default function ProjectPage({
     return true;
   });
 
+  const approved = statements.some((s) => s.status === "approved");
+  const onbSteps = [
+    {
+      label: "Upload a report",
+      hint: "Drag a pentest, audit or scanner report into Documents.",
+      done: docs.length > 0,
+      tab: "documents" as Tab,
+    },
+    {
+      label: "Ingest & extract findings",
+      hint: "Ingest parses the text; extraction turns items into structured findings.",
+      done: findings.length > 0,
+      tab: "documents" as Tab,
+    },
+    {
+      label: "Group related findings",
+      hint: "The pipeline proposes duplicates and attack paths; confirm the ones that hold.",
+      done: groups.length > 0 || statements.length > 0,
+      tab: "groups" as Tab,
+    },
+    {
+      label: "Generate risk statements",
+      hint: "Each confirmed group becomes a business risk statement with a financial range.",
+      done: statements.length > 0,
+      tab: "statements" as Tab,
+    },
+    {
+      label: "Verify & approve",
+      hint: "A reviewer runs the verification pass and approves — only approved risks reach the board.",
+      done: approved,
+      tab: "review" as Tab,
+    },
+  ];
+  const currentStep = onbSteps.find((s) => !s.done);
+
   return (
     <div className="page">
       <div className="project-header">
@@ -644,6 +682,65 @@ export default function ProjectPage({
           <div className="subtitle">{project.description || "Security findings to board risk"}</div>
         </div>
       </div>
+
+      {!onboardingDismissed && (
+        <div className="card onb-card">
+          <div className="onb-head">
+            <h2>
+              {currentStep
+                ? "Get this project board-ready"
+                : "Your board pack is ready to download"}
+            </h2>
+            <button className="ghost onb-dismiss" onClick={() => setOnboardingDismissed(true)}>
+              Dismiss
+            </button>
+          </div>
+          {currentStep ? (
+            <ol className="onb-steps">
+              {onbSteps.map((step, i) => (
+                <li
+                  key={step.label}
+                  className={`onb-step${step.done ? " done" : ""}${
+                    step === currentStep ? " current" : ""
+                  }`}
+                >
+                  <span className="onb-num">{step.done ? "✓" : i + 1}</span>
+                  <span className="onb-text">
+                    <span className="onb-label">{step.label}</span>
+                    <span className="onb-hint">{step.hint}</span>
+                  </span>
+                  {!step.done && (
+                    <button
+                      className={step === currentStep ? "primary" : "ghost"}
+                      onClick={() => setTab(step.tab)}
+                    >
+                      {step === currentStep ? "Start here" : "Go"}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="onb-complete">
+              At least one risk statement has been approved — the pack is
+              board-ready.{" "}
+              <button className="primary" onClick={() => setTab("board")}>
+                Open Board View
+              </button>
+            </div>
+          )}
+          {!approved && onOpenContext && (
+            <div className="onb-tip">
+              Tip: business context (assets, processes, revenue streams) lets the
+              pipeline quantify financial ranges —{" "}
+              <button className="link" onClick={onOpenContext}>
+                add it before generating statements
+              </button>
+              .
+            </div>
+          )}
+        </div>
+      )}
 
       <div className="tabs">
         {(["documents", "findings", "groups", "statements", "review", "board"] as Tab[]).map((t) => (

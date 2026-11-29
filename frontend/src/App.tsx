@@ -35,6 +35,9 @@ export default function App() {
   const [view, setView] = useState<"projects" | "context">("projects");
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
+  const [newName, setNewName] = useState("");
+  const [newDescription, setNewDescription] = useState("");
+  const [creating, setCreating] = useState(false);
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault();
@@ -52,6 +55,26 @@ export default function App() {
       setProjects(await api<Project[]>("/api/projects"));
     } catch (err) {
       setError((err as Error).message);
+    }
+  }
+
+  async function createProject(e: React.FormEvent) {
+    e.preventDefault();
+    setCreating(true);
+    setError("");
+    try {
+      const project = await api<Project>("/api/projects", {
+        method: "POST",
+        body: JSON.stringify({ name: newName, description: newDescription }),
+      });
+      setNewName("");
+      setNewDescription("");
+      await loadProjects();
+      setSelected(project);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -116,6 +139,10 @@ export default function App() {
           setView("projects");
           void loadProjects();
         }}
+        onOpenContext={() => {
+          setSelected(null);
+          setView("context");
+        }}
       />
     );
   }
@@ -166,11 +193,49 @@ export default function App() {
         <ContextPage />
       ) : (
         <div className="page">
+          {projects.length === 0 && (
+            <div className="card welcome">
+              <h2>Welcome to Executive Board Lens</h2>
+              <div className="subtitle">
+                Turn technical security reports into board-ready risk, with every
+                number traceable back to its source.
+              </div>
+              <ol className="welcome-flow">
+                <li>
+                  <span className="wf-num">1</span>
+                  <span>
+                    <b>Upload a report</b>
+                    Pentest, audit or scanner output — PDF, DOCX or CSV.
+                  </span>
+                </li>
+                <li>
+                  <span className="wf-num">2</span>
+                  <span>
+                    <b>Review translated risk</b>
+                    Findings become business risk statements with financial
+                    ranges and decision options — nothing is board-ready until
+                    a reviewer approves it.
+                  </span>
+                </li>
+                <li>
+                  <span className="wf-num">3</span>
+                  <span>
+                    <b>Export the board pack</b>
+                    A one-page branded summary your board can act on.
+                  </span>
+                </li>
+              </ol>
+            </div>
+          )}
           <div className="card">
-            <h2>Projects</h2>
+            <h2>{projects.length === 0 ? "Create your first project" : "Projects"}</h2>
             <div className="subtitle">Open a project to run the findings-to-risk pipeline</div>
             {projects.length === 0 ? (
-              <div className="empty">No projects in this tenant yet.</div>
+              <div className="empty">
+                {getRole() === "viewer"
+                  ? "No projects yet — an analyst or admin needs to create the first one."
+                  : "Start by creating a project for your first assessment."}
+              </div>
             ) : (
               <ul className="entity-list">
                 {projects.map((p) => (
@@ -196,6 +261,37 @@ export default function App() {
                   </li>
                 ))}
               </ul>
+            )}
+            {(getRole() === "admin" || getRole() === "analyst") && (
+              <form
+                className="inline new-project"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void createProject(e);
+                }}
+              >
+                <div className="field">
+                  <label>Project name</label>
+                  <input
+                    value={newName}
+                    placeholder="Q4 external pentest"
+                    required
+                    maxLength={255}
+                    onChange={(e) => setNewName(e.target.value)}
+                  />
+                </div>
+                <div className="field wide">
+                  <label>Description</label>
+                  <input
+                    value={newDescription}
+                    placeholder="Scope, client, quarter…"
+                    onChange={(e) => setNewDescription(e.target.value)}
+                  />
+                </div>
+                <button className="primary" type="submit" disabled={creating}>
+                  {creating ? "Creating…" : projects.length === 0 ? "Create project" : "New project"}
+                </button>
+              </form>
             )}
           </div>
         </div>
