@@ -235,6 +235,16 @@ class ContextLink(Base):
     regulation_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("regulations.id"))
 
 
+class OrgProfile(Base):
+    """One per tenant: the organization the board pack is branded for."""
+    __tablename__ = "org_profiles"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(String(32), ForeignKey("tenants.id"), nullable=False, unique=True)
+    name: Mapped[str] = mapped_column(String(255), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class RiskAppetite(Base):
     __tablename__ = "risk_appetite"
 

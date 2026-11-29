@@ -228,6 +228,74 @@ function ContextSection({ section }: { section: Section }) {
   );
 }
 
+interface OrgProfile {
+  id?: string;
+  name: string;
+}
+
+function OrganizationCard() {
+  const [name, setName] = useState("");
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<OrgProfile>("/api/context/organization")
+      .then((org) => setName(org.name ?? ""))
+      .catch((e) => setError((e as Error).message));
+  }, []);
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    setSaved(false);
+    try {
+      await api("/api/context/organization", {
+        method: "PUT",
+        body: JSON.stringify({ name }),
+      });
+      setSaved(true);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Organization</h2>
+      <div className="subtitle">
+        Your organization's name — it brands the cover page and footers of the
+        board pack PDF and DOCX exports.
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+      <form
+        className="inline"
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+      >
+        <div className="field">
+          <label>Organization name</label>
+          <input
+            type="text"
+            value={name}
+            placeholder="Meridian Retail Group"
+            required
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <button className="primary" type="submit" disabled={busy}>
+          {busy ? "Saving…" : "Save"}
+        </button>
+        {saved && <span className="saved-note">Saved</span>}
+      </form>
+    </div>
+  );
+}
+
 export default function ContextPage() {
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState("");
@@ -247,6 +315,7 @@ export default function ContextPage() {
 
   return (
     <div className="page">
+      <OrganizationCard />
       <div className="card">
         <h2>Import business context</h2>
         <div className="subtitle">

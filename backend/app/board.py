@@ -14,6 +14,7 @@ from app.models import (
     Finding,
     FindingGroup,
     GroupStatus,
+    OrgProfile,
     Project,
     RiskStatement,
     StatementStatus,
@@ -181,9 +182,14 @@ def build_board_summary(db: Session, project: Project) -> dict:
         )
     ) or 0
 
+    org_profile = db.scalar(
+        select(OrgProfile).where(OrgProfile.tenant_id == project.tenant_id)
+    )
+
     return {
         "project_id": project.id,
         "project_name": project.name,
+        "organization": org_profile.name if org_profile else None,
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "board_ready": len(approved) > 0,
         "counts": {

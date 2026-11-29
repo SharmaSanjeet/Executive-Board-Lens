@@ -49,32 +49,69 @@ def _decision_line(option: dict) -> str:
     )
 
 
+NAVY = (15, 42, 67)
+ACCENT = (37, 99, 235)
+LIGHT = (96, 165, 250)
+
+
 def render_pdf(summary: dict) -> bytes:
     from fpdf import FPDF
     from fpdf.enums import XPos, YPos
 
-    fp = FPDF()
+    class BrandedPdf(FPDF):
+        def footer(self) -> None:
+            self.set_y(-14)
+            self.set_font("Helvetica", "I", 8)
+            self.set_text_color(120, 120, 120)
+            org = summary.get("organization")
+            label = f"Executive Board Lens - {org}" if org else "Executive Board Lens"
+            self.cell(0, 4, _latin(f"{label} - Page {self.page_no()} of {{nb}}"), align="C")
+            self.set_text_color(0, 0, 0)
+
+    fp = BrandedPdf()
     fp.set_auto_page_break(auto=True, margin=18)
     fp.set_margins(15, 15, 15)
+    fp.alias_nb_pages()
     fp.add_page()
 
     def mc(height: float, text: str) -> None:
         fp.multi_cell(0, height, _latin(text), new_x=XPos.LMARGIN, new_y=YPos.NEXT)
 
     generated = datetime.fromisoformat(summary["generated_at"]).strftime("%d %b %Y")
-    fp.set_font("Helvetica", "B", 20)
-    mc(10, "Board Risk Summary")
+    org = summary.get("organization")
+
+    # Cover: navy panel with the report identity
+    fp.set_fill_color(*NAVY)
+    fp.rect(0, 0, 210, 95, style="F")
+    fp.set_y(18)
+    fp.set_text_color(*LIGHT)
+    fp.set_font("Helvetica", "B", 9)
+    mc(5, "CONFIDENTIAL - BOARD DISTRIBUTION")
+    fp.set_text_color(255, 255, 255)
+    fp.set_font("Helvetica", "B", 26)
+    mc(12, "Board Risk Summary")
+    fp.set_font("Helvetica", "", 14)
+    if org:
+        mc(8, org)
+        mc(8, summary["project_name"])
+    else:
+        mc(8, summary["project_name"])
+    fp.set_text_color(*LIGHT)
+    fp.set_font("Helvetica", "", 11)
+    mc(6, generated)
+
+    fp.set_text_color(0, 0, 0)
+    fp.set_y(104)
     fp.set_font("Helvetica", "", 12)
-    mc(7, f"{summary['project_name']} - {generated}")
-    fp.set_font("Helvetica", "I", 9)
-    approved_by = sorted({r["approved_by"] for r in summary["risks"] if r["approved_by"]})
-    mc(5, "Reviewed and approved by: " + (", ".join(approved_by) or "n/a"))
-    counts = summary["counts"]
-    mc(5, (
-        f"{counts['findings']} source findings -> {counts['statements_approved']} "
-        f"approved risk statements ({counts['statements_pending']} pending review)"
+    mc(7, (
+        f"This pack summarizes {summary['counts']['statements_approved']} approved "
+        "business risk statements derived from technical security findings, "
+        "each traceable to its source. Pending items under review are excluded."
     ))
-    fp.ln(3)
+    approved_by = sorted({r["approved_by"] for r in summary["risks"] if r["approved_by"]})
+    fp.set_font("Helvetica", "", 10)
+    mc(6, "Reviewed and approved by: " + (", ".join(approved_by) or "n/a"))
+    fp.ln(6)
 
     if not summary["risks"]:
         fp.set_font("Helvetica", "", 11)
@@ -116,22 +153,40 @@ def render_pdf(summary: dict) -> bytes:
 
 def render_docx(summary: dict) -> bytes:
     import docx
+    from docx.shared import Pt, RGBColor
 
     document = docx.Document()
     generated = datetime.fromisoformat(summary["generated_at"]).strftime("%d %b %Y")
+    org = summary.get("organization")
 
-    document.add_heading("Board Risk Summary", 0)
-    document.add_paragraph(f"{summary['project_name']} - {generated}")
+    def para(text: str, size: int = 11, bold: bool = False, italic: bool = False,
+             color: tuple[int, int, int] | None = None) -> None:
+        p = document.add_paragraph()
+        run = p.add_run(text)
+        run.font.size = Pt(size)
+        run.bold = bold
+        run.italic = italic
+        if color:
+            run.font.color.rgb = RGBColor(*color)
 
+    # Title page
+    para("CONFIDENTIAL - BOARD DISTRIBUTION", 9, bold=True, color=LIGHT)
+    para("Board Risk Summary", 28, bold=True, color=NAVY)
+    if org:
+        para(org, 15)
+    para(summary["project_name"], 15)
+    para(generated, 11, color=LIGHT)
+    para(
+        (
+            f"This pack summarizes {summary['counts']['statements_approved']} approved "
+            "business risk statements derived from technical security findings, "
+            "each traceable to its source. Pending items under review are excluded."
+        ),
+        11,
+    )
     approved_by = sorted({r["approved_by"] for r in summary["risks"] if r["approved_by"]})
-    document.add_paragraph(
-        "Reviewed and approved by: " + (", ".join(approved_by) or "n/a")
-    )
-    counts = summary["counts"]
-    document.add_paragraph(
-        f"{counts['findings']} source findings -> {counts['statements_approved']} "
-        f"approved risk statements ({counts['statements_pending']} pending review)"
-    )
+    para("Reviewed and approved by: " + (", ".join(approved_by) or "n/a"), 10)
+    document.add_page_break()
 
     if not summary["risks"]:
         document.add_paragraph(

@@ -192,6 +192,14 @@ form.inline label { font-size: 11.5px; font-weight: 600; text-transform: upperca
 form.inline input, form.inline textarea, form.inline select { width: 100%; }
 form.inline .primary { margin-left: auto; }
 
+.saved-note {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ok, #16a34a);
+  align-self: center;
+  white-space: nowrap;
+}
+
 input, textarea, select {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);

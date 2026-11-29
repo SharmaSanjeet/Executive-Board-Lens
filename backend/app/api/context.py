@@ -23,6 +23,7 @@ from app.models import (
     ContextLink,
     DataType,
     MaterialityThreshold,
+    OrgProfile,
     Regulation,
     RevenueStream,
     RiskAppetite,
@@ -292,6 +293,53 @@ def import_context(
     )
     db.commit()
     return report
+
+
+@context_router.get("/organization")
+def get_organization(
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    profile = db.scalar(
+        select(OrgProfile).where(OrgProfile.tenant_id == actor.tenant_id)
+    )
+    return {"id": profile.id, "name": profile.name} if profile else {"name": ""}
+
+
+@context_router.put("/organization")
+def set_organization(
+    payload: dict,
+    actor: User = Depends(require_roles(*WRITE_ROLES)),
+    db: Session = Depends(get_db),
+) -> dict:
+    name = str(payload.get("name", "")).strip()
+    if not name:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY, "Organization name is required"
+        )
+    profile = db.scalar(
+        select(OrgProfile).where(OrgProfile.tenant_id == actor.tenant_id)
+    )
+    if profile is None:
+        profile = OrgProfile(tenant_id=actor.tenant_id, name=name)
+        db.add(profile)
+        entity_id = None
+    else:
+        profile.name = name
+        entity_id = profile.id
+    db.flush()
+    audit(
+        db,
+        action="organization_updated",
+        tenant_id=actor.tenant_id,
+        actor_id=actor.id,
+        entity="org_profile",
+        entity_id=entity_id or profile.id,
+        details={"name": name},
+    )
+    db.commit()
+    db.refresh(profile)
+    return {"id": profile.id, "name": profile.name}
 
 
 for routes in (
