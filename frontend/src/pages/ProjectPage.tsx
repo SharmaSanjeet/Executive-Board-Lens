@@ -17,9 +17,11 @@ interface SourceRef {
 
 interface FindingRow {
   id: string;
+  document_id: string;
   title: string;
   severity_stated: string;
   affected_asset: string;
+  description: string;
   cvss_score: number | null;
   evidence: string;
   evidence_redacted: boolean;
@@ -493,6 +495,9 @@ export default function ProjectPage({
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
   const [editingId, setEditingId] = useState("");
+  const [findingQuery, setFindingQuery] = useState("");
+  const [findingSeverity, setFindingSeverity] = useState("all");
+  const [findingDoc, setFindingDoc] = useState("all");
 
   const loadAll = useCallback(async () => {
     setError("");
@@ -599,6 +604,20 @@ export default function ProjectPage({
 
   const findingTitles = new Map(findings.map((f) => [f.id, f]));
 
+  const docNames = new Map(docs.map((d) => [d.id, d.filename]));
+  const severities = [...new Set(findings.map((f) => f.severity_stated))].filter(Boolean);
+  const usedDocIds = [...new Set(findings.map((f) => f.document_id))];
+  const filteredFindings = findings.filter((f) => {
+    if (findingSeverity !== "all" && f.severity_stated !== findingSeverity) return false;
+    if (findingDoc !== "all" && f.document_id !== findingDoc) return false;
+    const q = findingQuery.trim().toLowerCase();
+    if (q) {
+      const haystack = [f.title, f.affected_asset, f.description].join(" ").toLowerCase();
+      if (!haystack.includes(q)) return false;
+    }
+    return true;
+  });
+
   return (
     <div className="page">
       <div className="project-header">
@@ -704,11 +723,45 @@ export default function ProjectPage({
           {findings.length === 0 ? (
             <div className="empty">No findings yet. Ingest and extract a document first.</div>
           ) : (
-            <div className="finding-list">
-              {findings.map((f) => (
-                <FindingItem key={f.id} finding={f} />
-              ))}
-            </div>
+            <>
+              <div className="filter-bar">
+                <input
+                  className="filter-search"
+                  value={findingQuery}
+                  placeholder="Search title, asset, description…"
+                  onChange={(e) => setFindingQuery(e.target.value)}
+                />
+                <select
+                  value={findingSeverity}
+                  onChange={(e) => setFindingSeverity(e.target.value)}
+                >
+                  <option value="all">All severities</option>
+                  {severities.map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+                <select value={findingDoc} onChange={(e) => setFindingDoc(e.target.value)}>
+                  <option value="all">All documents</option>
+                  {usedDocIds.map((id) => (
+                    <option key={id} value={id}>
+                      {docNames.get(id) ?? id}
+                    </option>
+                  ))}
+                </select>
+                <span className="meta">
+                  {filteredFindings.length} of {findings.length}
+                </span>
+              </div>
+              {filteredFindings.length === 0 ? (
+                <div className="empty">No findings match the current filters.</div>
+              ) : (
+                <div className="finding-list">
+                  {filteredFindings.map((f) => (
+                    <FindingItem key={f.id} finding={f} />
+                  ))}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}

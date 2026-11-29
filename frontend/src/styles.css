@@ -391,6 +391,19 @@ input:focus, textarea:focus, select:focus {
 
 .statement-actions { display: flex; gap: 8px; margin: 13px 0 0; }
 
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  margin: 14px 0;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.filter-bar .filter-search { flex: 1 1 220px; min-width: 180px; max-width: 360px; }
+.filter-bar select { flex: 0 0 auto; }
+.filter-bar .meta { margin-left: auto; white-space: nowrap; }
+
 .statement-edit form { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
 .statement-edit .edit-grid {
   display: grid;
