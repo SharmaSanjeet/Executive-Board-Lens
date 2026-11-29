@@ -21,6 +21,38 @@ class LlmValidationError(Exception):
     """The LLM could not produce a schema-valid response within the attempts."""
 
 
+class LlmProviderError(Exception):
+    """The LLM provider rejected or failed the request (auth, billing, rate
+    limit, model/endpoint problems, outage). Carries an actionable message."""
+
+
+_PROVIDER_STATUS_HINTS = {
+    401: (
+        "The LLM API key was rejected (401). Check ABL_ANTHROPIC_API_KEY — "
+        "if using OpenRouter, verify the key at openrouter.ai/keys."
+    ),
+    402: (
+        "The LLM account has no credits (402 payment required). If using "
+        "OpenRouter, add credits at openrouter.ai/settings/credits."
+    ),
+    403: "The LLM API key is not allowed to use this model (403).",
+    404: (
+        "The LLM endpoint or model was not found (404). Check "
+        "ABL_ANTHROPIC_BASE_URL and ABL_LLM_MODEL."
+    ),
+    429: "The LLM provider rate-limited the request (429). Wait a moment and retry.",
+}
+
+
+def _provider_error_message(exc: Exception) -> str:
+    status = getattr(exc, "status_code", None)
+    detail = getattr(exc, "message", "") or str(exc)
+    hint = _PROVIDER_STATUS_HINTS.get(status)
+    if hint:
+        return f"{hint} Provider detail: {detail[:300]}"
+    return f"LLM provider error: {detail[:300]}"
+
+
 @dataclass
 class LlmResponse:
     text: str
@@ -47,12 +79,22 @@ class LlmClient:
         return self._client
 
     def complete(self, system: str, user: str, max_tokens: int = 4096) -> LlmResponse:
-        message = self._anthropic().messages.create(
-            model=self.model,
-            max_tokens=max_tokens,
-            system=system,
-            messages=[{"role": "user", "content": user}],
-        )
+        import anthropic
+
+        try:
+            message = self._anthropic().messages.create(
+                model=self.model,
+                max_tokens=max_tokens,
+                system=system,
+                messages=[{"role": "user", "content": user}],
+            )
+        except anthropic.APIConnectionError as exc:
+            raise LlmProviderError(
+                "Could not reach the LLM provider. Check ABL_ANTHROPIC_BASE_URL "
+                f"and network connectivity. Detail: {str(exc)[:300]}"
+            ) from exc
+        except anthropic.APIStatusError as exc:
+            raise LlmProviderError(_provider_error_message(exc)) from exc
         text = "".join(
             block.text for block in message.content if getattr(block, "type", "") == "text"
         )

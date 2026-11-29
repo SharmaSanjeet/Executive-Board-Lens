@@ -7,7 +7,7 @@ from app.db import get_db
 from app.deps import get_current_user, require_roles
 from app.extract import ExtractionError, run_extraction
 from app.ingest import UnsupportedFormatError, ingest_document
-from app.llm import LlmNotConfiguredError
+from app.llm import LlmNotConfiguredError, LlmProviderError
 from app.models import Document, Project, RawExtractItem, Role, User
 from app.schemas import DocumentOut, RawItemOut
 from app.storage import MAX_UPLOAD_BYTES, load_document, store_document
@@ -159,4 +159,6 @@ def extract(
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc))
     except LlmNotConfiguredError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    except LlmProviderError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
     return [f.id for f in findings]

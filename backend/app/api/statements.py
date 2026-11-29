@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user, require_roles
-from app.llm import LlmNotConfiguredError, LlmValidationError
+from app.llm import LlmNotConfiguredError, LlmProviderError, LlmValidationError
 from app.models import (
     Finding,
     Project,
@@ -64,6 +64,8 @@ def translate_project(
     except LlmNotConfiguredError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except LlmValidationError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+    except LlmProviderError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
     return [s.id for s in statements]
 
@@ -128,6 +130,8 @@ def verify_statement(
     except LlmNotConfiguredError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except LlmValidationError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+    except LlmProviderError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
 
 

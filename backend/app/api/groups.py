@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.db import get_db
 from app.deps import get_current_user, require_roles
 from app.group import GroupingError, run_grouping, set_group_status
-from app.llm import LlmNotConfiguredError, LlmValidationError
+from app.llm import LlmNotConfiguredError, LlmProviderError, LlmValidationError
 from app.models import FindingGroup, GroupStatus, Project, Role, User
 from app.schemas import GroupOut
 
@@ -43,6 +43,8 @@ def propose_groups(
     except LlmNotConfiguredError as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except LlmValidationError as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+    except LlmProviderError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
 
 
