@@ -380,6 +380,25 @@ class ReviewRequest(BaseModel):
     acknowledge_unsupported: bool = False
 
 
+class FinancialRangeEdit(BaseModel):
+    low: int = Field(ge=0)
+    likely: int = Field(ge=0)
+    high: int = Field(ge=0)
+    confidence: Literal["low", "medium", "high"]
+
+
+class StatementEditRequest(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    what_could_happen: str | None = None
+    business_function_affected: str | None = None
+    likelihood_level: Literal["high", "medium", "low"] | None = None
+    confidence: Literal["low", "medium", "high"] | None = None
+    impact_qualitative: str | None = None
+    regulatory_exposure: str | None = None
+    financial_range: FinancialRangeEdit | None = None
+    comment: str = ""
+
+
 class ReviewEventOut(BaseModel):
     id: str
     statement_id: str

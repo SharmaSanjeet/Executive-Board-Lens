@@ -19,11 +19,12 @@ from app.schemas import (
     ReviewRequest,
     RiskStatementOut,
     StatementDetailOut,
+    StatementEditRequest,
     StatementTraceOut,
     TraceEntryOut,
     VerificationResultOut,
 )
-from app.review import ReviewError, review_events, submit_review
+from app.review import ReviewError, edit_statement, review_events, submit_review
 from app.translate import TranslationError, run_translation
 from app.verify import VerificationError, run_verification
 
@@ -128,6 +129,20 @@ def verify_statement(
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except LlmValidationError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+
+
+@router.patch("/risk-statements/{statement_id}", response_model=RiskStatementOut)
+def edit_statement_endpoint(
+    statement_id: str,
+    payload: StatementEditRequest,
+    actor: User = Depends(require_roles(Role.admin, Role.analyst, Role.reviewer)),
+    db: Session = Depends(get_db),
+) -> RiskStatement:
+    statement = _get_statement_or_404(db, statement_id, actor.tenant_id)
+    try:
+        return edit_statement(db, statement, actor, payload)
+    except ReviewError as exc:
+        raise HTTPException(exc.status_code, str(exc))
 
 
 @router.post("/risk-statements/{statement_id}/review", response_model=RiskStatementOut)

@@ -216,6 +216,133 @@ function ActionButton({
   );
 }
 
+function StatementEditForm({
+  statement,
+  busy,
+  onSave,
+  onCancel,
+}: {
+  statement: StatementRow;
+  busy: boolean;
+  onSave: (payload: Record<string, unknown>) => void;
+  onCancel: () => void;
+}) {
+  const range = statement.content?.impact?.financial_range ?? null;
+  const [title, setTitle] = useState(statement.title);
+  const [what, setWhat] = useState(statement.content?.what_could_happen ?? "");
+  const [fn, setFn] = useState(statement.content?.business_function_affected ?? "");
+  const [likelihood, setLikelihood] = useState(statement.likelihood_level);
+  const [confidence, setConfidence] = useState(statement.confidence);
+  const [qualitative, setQualitative] = useState(statement.content?.impact?.qualitative ?? "");
+  const [regulatory, setRegulatory] = useState(statement.content?.impact?.regulatory_exposure ?? "");
+  const [low, setLow] = useState(range ? String(range.low) : "");
+  const [likely, setLikely] = useState(range ? String(range.likely) : "");
+  const [high, setHigh] = useState(range ? String(range.high) : "");
+  const [rangeConfidence, setRangeConfidence] = useState(range?.confidence ?? "low");
+  const [comment, setComment] = useState("");
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    const payload: Record<string, unknown> = {
+      title,
+      what_could_happen: what,
+      business_function_affected: fn,
+      likelihood_level: likelihood,
+      confidence,
+      impact_qualitative: qualitative,
+      regulatory_exposure: regulatory,
+      comment,
+    };
+    if (low !== "" && likely !== "" && high !== "") {
+      payload.financial_range = {
+        low: Number(low),
+        likely: Number(likely),
+        high: Number(high),
+        confidence: rangeConfidence,
+      };
+    }
+    onSave(payload);
+  }
+
+  return (
+    <div className="statement-card statement-edit">
+      <div className="statement-head">
+        <h3>Edit statement</h3>
+        <span className="meta">
+          editing v{statement.version} — saving creates v{statement.version + 1} as a new draft
+        </span>
+      </div>
+      <form onSubmit={submit}>
+        <div className="edit-grid">
+          <div className="field wide">
+            <label>Title</label>
+            <input value={title} onChange={(e) => setTitle(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label>Likelihood</label>
+            <select value={likelihood} onChange={(e) => setLikelihood(e.target.value)}>
+              {["high", "medium", "low"].map((l) => <option key={l}>{l}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label>Confidence</label>
+            <select value={confidence} onChange={(e) => setConfidence(e.target.value)}>
+              {["low", "medium", "high"].map((c) => <option key={c}>{c}</option>)}
+            </select>
+          </div>
+          <div className="field wide">
+            <label>What could happen</label>
+            <textarea rows={3} value={what} onChange={(e) => setWhat(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Business function affected</label>
+            <input value={fn} onChange={(e) => setFn(e.target.value)} />
+          </div>
+          <div className="field">
+            <label>Regulatory exposure</label>
+            <input
+              value={regulatory}
+              placeholder="empty clears it"
+              onChange={(e) => setRegulatory(e.target.value)}
+            />
+          </div>
+          <div className="field wide">
+            <label>Impact (qualitative)</label>
+            <textarea rows={2} value={qualitative} onChange={(e) => setQualitative(e.target.value)} />
+          </div>
+          <div className="field wide">
+            <label>Financial exposure — low / likely / high (annualized, whole dollars)</label>
+            <div className="range-inputs">
+              <input type="number" min={0} value={low} placeholder="low" onChange={(e) => setLow(e.target.value)} />
+              <input type="number" min={0} value={likely} placeholder="likely" onChange={(e) => setLikely(e.target.value)} />
+              <input type="number" min={0} value={high} placeholder="high" onChange={(e) => setHigh(e.target.value)} />
+              <select value={rangeConfidence} onChange={(e) => setRangeConfidence(e.target.value)}>
+                {["low", "medium", "high"].map((c) => <option key={c}>{c}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="field wide">
+            <label>Change note (recorded in the audit trail)</label>
+            <input
+              value={comment}
+              placeholder="e.g. tightened wording after reviewer feedback"
+              onChange={(e) => setComment(e.target.value)}
+            />
+          </div>
+        </div>
+        <div className="edit-actions">
+          <button className="primary" type="submit" disabled={busy}>
+            {busy ? "Saving…" : "Save as new version"}
+          </button>
+          <button className="ghost" type="button" onClick={onCancel}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
 function FindingItem({ finding }: { finding: FindingRow }) {
   const [open, setOpen] = useState(false);
   const refs = [
@@ -365,6 +492,7 @@ export default function ProjectPage({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
+  const [editingId, setEditingId] = useState("");
 
   const loadAll = useCallback(async () => {
     setError("");
@@ -396,6 +524,22 @@ export default function ProjectPage({
       await fn();
       await loadAll();
       setNotice(message);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function saveEdit(id: string, payload: Record<string, unknown>) {
+    setBusy(`edit-${id}`);
+    setError("");
+    setNotice("");
+    try {
+      await api(`/api/risk-statements/${id}`, { method: "PATCH", body: JSON.stringify(payload) });
+      setEditingId("");
+      await loadAll();
+      setNotice("Statement edited — saved as a new draft version.");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -653,7 +797,16 @@ export default function ProjectPage({
             {statements.length === 0 && <div className="empty">No statements yet.</div>}
           </div>
 
-          {statements.map((s) => (
+          {statements.map((s) =>
+            editingId === s.id ? (
+              <StatementEditForm
+                key={s.id}
+                statement={s}
+                busy={busy === `edit-${s.id}`}
+                onCancel={() => setEditingId("")}
+                onSave={(payload) => void saveEdit(s.id, payload)}
+              />
+            ) : (
             <div className="statement-card" key={s.id}>
               <div className="statement-head">
                 <h3>{s.title}</h3>
@@ -712,6 +865,11 @@ export default function ProjectPage({
                 <button className="ghost" onClick={() => void loadTrace(s.id)}>
                   {trace[s.id]?.length ? "Hide sources" : `Sources (${s.source_finding_ids.length})`}
                 </button>
+                {canDecide && (
+                  <button className="ghost" onClick={() => setEditingId(s.id)}>
+                    Edit
+                  </button>
+                )}
               </div>
               {verification[s.id] && (
                 <div className="verify-box">
@@ -745,7 +903,8 @@ export default function ProjectPage({
                 </div>
               )}
             </div>
-          ))}
+            )
+          )}
         </>
       )}
       {tab === "review" && (
