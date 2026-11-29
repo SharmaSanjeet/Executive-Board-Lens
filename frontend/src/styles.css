@@ -386,6 +386,22 @@ button.link {
 
 button.link:hover { color: var(--accent-dark); }
 
+/* ----- integrations ----- */
+
+.jira-panel .jira-connected {
+  font-size: 13px;
+  color: var(--ok);
+  margin-bottom: 10px;
+}
+
+.source-link {
+  display: inline-block;
+  margin-top: 10px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
 .login-wrap {
   max-width: 380px;
   margin: 13vh auto;
@@ -713,6 +729,8 @@ button.link:hover { color: var(--accent-dark); }
 .fi-pdf { background: #dc2626; }
 .fi-doc { background: #2563eb; }
 .fi-csv { background: #15803d; }
+.fi-xml { background: #7c3aed; }
+.fi-jira { background: #0f2a43; letter-spacing: 0; font-size: 8.5px; }
 .fi-file { background: #64748b; }
 
 .stepper { display: flex; align-items: center; gap: 0; flex-wrap: wrap; }

@@ -245,6 +245,23 @@ class OrgProfile(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
 
+class IntegrationSetting(Base):
+    """Per-tenant credentials for external integrations (e.g. Jira Cloud).
+
+    Tokens are stored in `config` as plain JSON — a known MVP limitation
+    documented in the threat model; the DB is tenant-local.
+    """
+    __tablename__ = "integration_settings"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(String(32), ForeignKey("tenants.id"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(32), nullable=False)
+    config: Mapped[dict] = mapped_column(JSON, default=dict)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+    __table_args__ = (UniqueConstraint("tenant_id", "kind"),)
+
+
 class RiskAppetite(Base):
     __tablename__ = "risk_appetite"
 

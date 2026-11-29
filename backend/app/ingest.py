@@ -1,4 +1,8 @@
-"""Ingestion: parse uploaded documents into RawExtractItems with location metadata."""
+"""Ingestion: parse uploaded documents into RawExtractItems with location metadata.
+
+Scanner exports (Burp XML, Qualys CSV) are already structured findings, so
+they bypass raw items and the LLM extraction pass entirely.
+"""
 from __future__ import annotations
 
 import csv
@@ -7,11 +11,44 @@ import io
 from sqlalchemy.orm import Session
 
 from app.injection import scan_items
-from app.models import Document, RawExtractItem
+from app.models import Document, DocumentStatus, Finding, RawExtractItem
+from app.scanners import is_qualys_csv, parse_burp_xml, parse_qualys_csv
 
 
 class UnsupportedFormatError(Exception):
     pass
+
+
+def _save_findings(db: Session, document: Document, drafts: list[dict]) -> list[Finding]:
+    """Replaces the document's findings with drafts from a scanner import."""
+    db.query(Finding).filter(Finding.document_id == document.id).delete(
+        synchronize_session=False
+    )
+    rows = [
+        Finding(
+            tenant_id=document.tenant_id,
+            document_id=document.id,
+            project_id=document.project_id,
+            source_ref={
+                "document_id": document.id,
+                "filename": document.filename,
+                **draft["source_ref"],
+            },
+            title=draft["title"],
+            description=draft.get("description", ""),
+            affected_asset=draft.get("affected_asset", ""),
+            severity_stated=draft.get("severity_stated", ""),
+            evidence=draft.get("evidence", ""),
+            remediation=draft.get("remediation", ""),
+            extraction_confidence=draft.get("extraction_confidence", "high"),
+        )
+        for draft in drafts
+    ]
+    db.add_all(rows)
+    document.injection_flags = []
+    document.status = DocumentStatus.extracted
+    db.flush()
+    return rows
 
 
 def _save_items(db: Session, document: Document, items: list[dict]) -> list[RawExtractItem]:
@@ -111,14 +148,36 @@ PARSERS = {
 
 
 def ingest_document(db: Session, document: Document, data: bytes) -> list[RawExtractItem]:
-    """Replaces any existing raw items for the document."""
+    """Replaces any existing raw items for the document.
+
+    Scanner exports are detected and turned into findings directly; the
+    document ends up in `extracted` state with no LLM pass needed.
+    """
     existing = db.query(RawExtractItem).filter(RawExtractItem.document_id == document.id)
     existing.delete(synchronize_session=False)
 
     suffix = document.filename.rsplit(".", 1)[-1].lower() if "." in document.filename else ""
+
+    if suffix == "xml":
+        try:
+            drafts = parse_burp_xml(data)
+        except ValueError as exc:
+            raise UnsupportedFormatError(str(exc)) from exc
+        _save_findings(db, document, drafts)
+        return []
+
+    if suffix == "csv" and is_qualys_csv(data):
+        try:
+            drafts = parse_qualys_csv(data)
+        except ValueError as exc:
+            raise UnsupportedFormatError(str(exc)) from exc
+        _save_findings(db, document, drafts)
+        return []
+
     parser = PARSERS.get(suffix)
     if parser is None:
         raise UnsupportedFormatError(
-            f"Unsupported file type '.{suffix}'. Supported: PDF, DOCX, CSV."
+            f"Unsupported file type '.{suffix}'. Supported: PDF, DOCX, CSV, "
+            "Burp Suite XML, Qualys CSV."
         )
     return parser(db, document, data)

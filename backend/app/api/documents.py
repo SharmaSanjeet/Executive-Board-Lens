@@ -42,9 +42,10 @@ def upload_document(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Empty file")
 
     suffix = (file.filename or "").rsplit(".", 1)[-1].lower() if "." in (file.filename or "") else ""
-    if suffix not in ("pdf", "docx", "csv"):
+    if suffix not in ("pdf", "docx", "csv", "xml"):
         raise HTTPException(
-            status.HTTP_400_BAD_REQUEST, "Supported formats: PDF, DOCX, CSV"
+            status.HTTP_400_BAD_REQUEST,
+            "Supported formats: PDF, DOCX, CSV, Burp Suite XML, Qualys CSV",
         )
 
     sha256, rel_path = store_document(data)

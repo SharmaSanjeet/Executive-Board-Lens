@@ -13,6 +13,7 @@ interface SourceRef {
   filename?: string;
   pages?: number[];
   sections?: string[];
+  url?: string | null;
 }
 
 interface FindingRow {
@@ -386,7 +387,153 @@ function FindingItem({ finding }: { finding: FindingRow }) {
             </span>
           )}
           {finding.evidence || "No evidence recorded."}
+          {finding.source_ref.url && (
+            <a className="source-link" href={finding.source_ref.url} target="_blank" rel="noreferrer">
+              open in Jira ↗
+            </a>
+          )}
         </div>
+      )}
+    </div>
+  );
+}
+
+function JiraImportPanel({
+  projectId,
+  onImported,
+}: {
+  projectId: string;
+  onImported: () => void;
+}) {
+  const [site, setSite] = useState("");
+  const [email, setEmail] = useState("");
+  const [token, setToken] = useState("");
+  const [tokenSet, setTokenSet] = useState(false);
+  const [jql, setJql] = useState("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState("");
+
+  useEffect(() => {
+    api<{ site: string; email: string; token_set: boolean }>("/api/integrations/jira")
+      .then((s) => {
+        setSite(s.site);
+        setEmail(s.email);
+        setTokenSet(s.token_set);
+      })
+      .catch(() => {
+        /* settings load is best-effort; the form still works */
+      });
+  }, []);
+
+  async function saveConnection(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("save");
+    setError("");
+    setStatus("");
+    try {
+      await api("/api/integrations/jira", {
+        method: "PUT",
+        body: JSON.stringify({ site, email, token }),
+      });
+      setTokenSet(true);
+      setToken("");
+      setStatus("Jira connection saved.");
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  async function runImport(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy("import");
+    setError("");
+    setStatus("");
+    try {
+      const doc = await api<{ id: string; filename: string }>("/api/integrations/jira/import", {
+        method: "POST",
+        body: JSON.stringify({ project_id: projectId, jql }),
+      });
+      setStatus(`Imported findings from Jira into "${doc.filename}".`);
+      onImported();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy("");
+    }
+  }
+
+  return (
+    <div className="card jira-panel">
+      <h2>Import from Jira</h2>
+      <div className="subtitle">
+        Pull issues straight into findings — structured data, no extraction
+        pass. Re-running the same JQL refreshes the same import.
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+      {status && <div className="report-box">{status}</div>}
+      {!tokenSet && (
+        <form className="inline" onSubmit={saveConnection}>
+          <div className="field">
+            <label>Jira site</label>
+            <input
+              value={site}
+              placeholder="https://yourcompany.atlassian.net"
+              required
+              onChange={(e) => setSite(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label>Email</label>
+            <input
+              type="email"
+              value={email}
+              placeholder="you@yourcompany.com"
+              required
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div className="field">
+            <label>API token</label>
+            <input
+              type="password"
+              value={token}
+              placeholder="created at id.atlassian.com"
+              required
+              minLength={8}
+              onChange={(e) => setToken(e.target.value)}
+            />
+          </div>
+          <button className="primary" type="submit" disabled={busy === "save"}>
+            {busy === "save" ? "Saving…" : "Save connection"}
+          </button>
+        </form>
+      )}
+      {tokenSet && (
+        <>
+          <div className="jira-connected">
+            Connected to {site} as {email} —{" "}
+            <button className="link" onClick={() => setTokenSet(false)}>
+              update credentials
+            </button>
+          </div>
+          <form className="inline" onSubmit={runImport}>
+            <div className="field wide">
+              <label>JQL query</label>
+              <input
+                value={jql}
+                placeholder="project = SEC AND labels = vulnerability"
+                required
+                onChange={(e) => setJql(e.target.value)}
+              />
+            </div>
+            <button className="primary" type="submit" disabled={busy === "import"}>
+              {busy === "import" ? "Importing…" : "Import from Jira"}
+            </button>
+          </form>
+        </>
       )}
     </div>
   );
@@ -419,7 +566,7 @@ function DropZone({
     >
       <input
         type="file"
-        accept=".pdf,.docx,.csv"
+        accept=".pdf,.docx,.csv,.xml"
         disabled={disabled}
         onChange={(e) => {
           const file = e.target.files?.[0];
@@ -432,28 +579,35 @@ function DropZone({
         <path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
       </svg>
       <span className="drop-title">{disabled ? "Uploading…" : "Drag & drop a report here"}</span>
-      <span className="drop-sub">or click to browse · PDF, DOCX or CSV · up to 50 MB</span>
+      <span className="drop-sub">or click to browse · PDF, DOCX, CSV, Burp XML or Qualys CSV · up to 50 MB</span>
     </label>
   );
 }
 
 function FileIcon({ filename }: { filename: string }) {
-  const ext = filename.toLowerCase().endsWith(".pdf")
-    ? "pdf"
-    : filename.toLowerCase().endsWith(".docx")
-      ? "doc"
-      : filename.toLowerCase().endsWith(".csv")
-        ? "csv"
-        : "file";
-  return <span className={`file-icon fi-${ext}`}>{ext.toUpperCase()}</span>;
+  const lower = filename.toLowerCase();
+  const ext = lower.startsWith("jira")
+    ? "jira"
+    : lower.endsWith(".pdf")
+      ? "pdf"
+      : lower.endsWith(".docx")
+        ? "doc"
+        : lower.endsWith(".csv")
+          ? "csv"
+          : lower.endsWith(".xml")
+            ? "xml"
+            : "file";
+  return <span className={`file-icon fi-${ext}`}>{ext === "jira" ? "JIRA" : ext.toUpperCase()}</span>;
 }
 
 function DocStepper({ doc }: { doc: DocumentRow }) {
-  const ingested = doc.page_count != null;
+  const ingested = doc.page_count != null || doc.status === "extracted";
+  const ingestedLabel =
+    doc.page_count != null ? `Ingested (${doc.page_count} pages)` : "Imported";
   const steps = [
     { label: "Uploaded", state: "done" as const },
     {
-      label: ingested ? `Ingested (${doc.page_count} pages)` : "Not ingested",
+      label: ingested ? ingestedLabel : "Not ingested",
       state: ingested ? ("done" as const) : ("todo" as const),
     },
     { label: stepLabel(doc.status), state: stepState(doc.status) },
@@ -759,70 +913,76 @@ export default function ProjectPage({
       {notice && <div className="report-box">{notice}</div>}
 
       {tab === "documents" && (
-        <div className="card">
-          <h2>Documents</h2>
-          <div className="subtitle">
-            Upload pentest reports, audit findings or scanner output (PDF, DOCX, CSV).
-            Ingest parses text with page/section locations; extraction turns items
-            into structured findings via the LLM.
-          </div>
-          {canRun ? (
-            <DropZone disabled={busy === "upload"} onFile={(f) => void upload(f)} />
-          ) : (
-            <div className="meta">Upload, ingest and extract are analyst/admin actions.</div>
+        <>
+          {canRun && (
+            <JiraImportPanel projectId={project.id} onImported={() => void loadAll()} />
           )}
-          {docs.length === 0 ? (
-            <div className="empty">No documents uploaded yet.</div>
-          ) : (
-            <ul className="entity-list doc-list">
-              {docs.map((d) => (
-                <li key={d.id} className="doc-row">
-                  <span className="doc-main">
-                    <FileIcon filename={d.filename} />
-                    <span className="doc-info">
-                      <span className="doc-name">{d.filename}</span>
-                      <DocStepper doc={d} />
+          <div className="card">
+            <h2>Documents</h2>
+            <div className="subtitle">
+              Upload pentest reports, audit findings or scanner output (PDF,
+              DOCX, CSV, Burp XML, Qualys CSV). Ingest parses text with
+              page/section locations; scanner exports and Jira imports become
+              findings directly. Extraction of unstructured reports uses the LLM.
+            </div>
+            {canRun ? (
+              <DropZone disabled={busy === "upload"} onFile={(f) => void upload(f)} />
+            ) : (
+              <div className="meta">Upload, ingest and extract are analyst/admin actions.</div>
+            )}
+            {docs.length === 0 ? (
+              <div className="empty">No documents uploaded yet.</div>
+            ) : (
+              <ul className="entity-list doc-list">
+                {docs.map((d) => (
+                  <li key={d.id} className="doc-row">
+                    <span className="doc-main">
+                      <FileIcon filename={d.filename} />
+                      <span className="doc-info">
+                        <span className="doc-name">{d.filename}</span>
+                        <DocStepper doc={d} />
+                      </span>
                     </span>
-                  </span>
-                  {canRun && (
-                    <span className="actions">
-                      {d.status !== "extracted" && (
-                        <>
-                          {d.page_count == null && (
+                    {canRun && (
+                      <span className="actions">
+                        {d.status !== "extracted" && (
+                          <>
+                            {d.page_count == null && (
+                              <ActionButton
+                                label="Ingest"
+                                busy={busy === `ingest-${d.id}`}
+                                onClick={() =>
+                                  run(`ingest-${d.id}`, () => api(`/api/documents/${d.id}/ingest`, { method: "POST" }), "Ingested.")
+                                }
+                              />
+                            )}
                             <ActionButton
-                              label="Ingest"
-                              busy={busy === `ingest-${d.id}`}
+                              label={d.page_count == null ? "Ingest + Extract" : "Extract findings"}
+                              variant={d.page_count != null ? "primary" : "ghost"}
+                              busy={busy === `extract-${d.id}`}
                               onClick={() =>
-                                run(`ingest-${d.id}`, () => api(`/api/documents/${d.id}/ingest`, { method: "POST" }), "Ingested.")
+                                run(
+                                  `extract-${d.id}`,
+                                  async () => {
+                                    if (d.page_count == null) {
+                                      await api(`/api/documents/${d.id}/ingest`, { method: "POST" });
+                                    }
+                                    await api(`/api/documents/${d.id}/extract`, { method: "POST" });
+                                  },
+                                  "Findings extracted.",
+                                )
                               }
                             />
-                          )}
-                          <ActionButton
-                            label={d.page_count == null ? "Ingest + Extract" : "Extract findings"}
-                            variant={d.page_count != null ? "primary" : "ghost"}
-                            busy={busy === `extract-${d.id}`}
-                            onClick={() =>
-                              run(
-                                `extract-${d.id}`,
-                                async () => {
-                                  if (d.page_count == null) {
-                                    await api(`/api/documents/${d.id}/ingest`, { method: "POST" });
-                                  }
-                                  await api(`/api/documents/${d.id}/extract`, { method: "POST" });
-                                },
-                                "Findings extracted.",
-                              )
-                            }
-                          />
-                        </>
-                      )}
-                    </span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
       )}
 
       {tab === "findings" && (
