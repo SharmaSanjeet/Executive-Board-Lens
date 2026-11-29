@@ -25,7 +25,7 @@ from app.models import (
 )
 from app.schemas import RiskStatementContent
 
-PROMPT_VERSION = "translation_v1"
+PROMPT_VERSION = "translation_v2"
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts"
 STATEMENT_SCHEMA_VERSION = "1.0"
 
