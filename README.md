@@ -116,10 +116,14 @@ timeline and the record around that judgment.
 
 | | |
 |---|---|
-| **Findings with source references** — severity, asset, CVSS and the exact page in the source report | **Board View** — stats, risk trend, FAIR exposure bar per risk |
-| ![Findings](screenshots/04-findings.png) | ![Board View](screenshots/06-board-view.png) |
-| **Risk statements** — likelihood, impact, financial range, decision options, context gaps | **Review queue** — approval gate with verification verdicts |
-| ![Statements](screenshots/05-statements.png) | ![Review](screenshots/07-review.png) |
+| **Sign in** — the entry point | **Projects** — assessments and incident IR workspaces side by side |
+| ![Login](screenshots/01-login.png) | ![Projects](screenshots/02-projects.png) |
+| **Onboarding checklist** — guided pipeline steps, jump-to-action | **Documents** — upload, ingest, Jira import |
+| ![Onboarding](screenshots/12-onboarding.png) | ![Documents](screenshots/03-documents.png) |
+| **Findings with source references** — severity, asset, CVSS and the exact page in the source report | **Risk statements** — likelihood, impact, financial range, decision options, context gaps |
+| ![Findings](screenshots/04-findings.png) | ![Statements](screenshots/05-statements.png) |
+| **Review queue** — approval gate with verification verdicts | **Board View** — stats, risk trend, FAIR exposure bar per risk |
+| ![Review](screenshots/07-review.png) | ![Board View](screenshots/06-board-view.png) |
 | **Incidents** — live disclosure countdowns: due, overdue, no clock yet | **Incident detail** — immutable determination, deadline, IR workspace link |
 | ![Incidents](screenshots/09-incidents.png) | ![Incident detail](screenshots/10-incident-detail.png) |
 | **Determination brief** — materiality-indicated factors with evidence | **Determination brief** — inconclusive with explicit evidence gaps |
@@ -128,10 +132,6 @@ timeline and the record around that judgment.
 | ![Memo](screenshots/15-determination-memo.png) | ![Audit dashboard](screenshots/16-audit-committee-dashboard.png) |
 | **Disclosure committee** — who convenes when an incident may be material | **Business context** — assets, processes, revenue streams, regulations |
 | ![Committee](screenshots/11-disclosure-committee.png) | ![Context](screenshots/08-business-context.png) |
-| **Projects** — assessments and incident IR workspaces side by side | **Onboarding checklist** — guided pipeline steps, jump-to-action |
-| ![Projects](screenshots/02-projects.png) | ![Onboarding](screenshots/12-onboarding.png) |
-| **Documents** — upload, ingest, Jira import | **Sign in** — the entry point |
-| ![Documents](screenshots/03-documents.png) | ![Login](screenshots/01-login.png) |
 
 ## UI guide (5-minute walkthrough)
 
