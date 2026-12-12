@@ -117,6 +117,8 @@ record around that judgment.
 | ![Incidents](screenshots/09-incidents.png) | ![Incident detail](screenshots/10-incident-detail.png) |
 | **Disclosure committee** — who convenes when an incident may be material | **Business context** — assets, processes, revenue streams, regulations |
 | ![Committee](screenshots/11-disclosure-committee.png) | ![Context](screenshots/08-business-context.png) |
+| **Projects** — assessments and incident IR workspaces side by side | **Onboarding checklist** — guided pipeline steps, jump-to-action |
+| ![Projects](screenshots/02-projects.png) | ![Onboarding](screenshots/12-onboarding.png) |
 | **Documents** — upload, ingest, Jira import | **Sign in** — the entry point |
 | ![Documents](screenshots/03-documents.png) | ![Login](screenshots/01-login.png) |
 
