@@ -368,3 +368,46 @@ class LlmCallLog(Base):
     duration_ms: Mapped[int | None] = mapped_column(Integer)
     validation_outcome: Mapped[str] = mapped_column(String(32), nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+# --- Incident intake (Phase 9: disclosure-clock workflow) ---
+
+class IncidentStatus(str, enum.Enum):
+    open = "open"
+    monitoring = "monitoring"
+    closed = "closed"
+
+
+class Incident(Base):
+    """A security incident under disclosure assessment.
+
+    `materiality_determined_at` is immutable once set: it starts the
+    4-business-day disclosure clock and is part of the legal trail.
+    The incident's project is the IR workspace (IR report upload,
+    findings, context matching).
+    """
+    __tablename__ = "incidents"
+    __table_args__ = (Index("ix_incidents_tenant_status", "tenant_id", "status"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(String(32), ForeignKey("tenants.id"), nullable=False, index=True)
+    title: Mapped[str] = mapped_column(Text, nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    discovered_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    status: Mapped[IncidentStatus] = mapped_column(default=IncidentStatus.open)
+    materiality_determined_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    project_id: Mapped[str | None] = mapped_column(String(32), ForeignKey("projects.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class DisclosureCommitteeMember(Base):
+    """Who sits on the disclosure committee for this tenant."""
+    __tablename__ = "disclosure_committee_members"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(String(32), ForeignKey("tenants.id"), nullable=False, index=True)
+    name: Mapped[str] = mapped_column(Text, nullable=False)
+    role: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    email: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+

@@ -484,6 +484,15 @@ button.link:hover { color: var(--accent-dark); }
 .st-retired { background: #f1f2f4; color: var(--muted); text-decoration: line-through; }
 .type-badge { background: #ede9fe; color: #6d28d9; }
 
+.st-open { background: #dbeafe; color: #1d4ed8; }
+.st-monitoring { background: var(--warn-soft); color: var(--warn-text); }
+.st-closed { background: #f1f2f4; color: var(--muted); }
+
+.noclock { background: #f1f2f4; color: var(--muted); }
+.deadline-ok { background: var(--ok-soft); color: var(--ok); }
+.deadline-warn { background: var(--warn-soft); color: var(--warn-text); }
+.deadline-over { background: var(--danger-soft); color: var(--danger); }
+
 .group-list { display: flex; flex-direction: column; gap: 11px; margin-top: 14px; }
 
 .group-card {

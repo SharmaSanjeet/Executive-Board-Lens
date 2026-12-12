@@ -22,6 +22,7 @@ from app.models import (
     BusinessProcess,
     ContextLink,
     DataType,
+    DisclosureCommitteeMember,
     MaterialityThreshold,
     OrgProfile,
     Regulation,
@@ -35,6 +36,8 @@ from app.schemas import (
     AppetiteOut,
     AssetCreate,
     AssetOut,
+    CommitteeMemberCreate,
+    CommitteeMemberOut,
     DataTypeCreate,
     DataTypeOut,
     ImportReport,
@@ -340,6 +343,73 @@ def set_organization(
     db.commit()
     db.refresh(profile)
     return {"id": profile.id, "name": profile.name}
+
+
+@context_router.post(
+    "/disclosure-committee",
+    response_model=CommitteeMemberOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def add_committee_member(
+    payload: dict,
+    actor: User = Depends(require_roles(*WRITE_ROLES)),
+    db: Session = Depends(get_db),
+) -> DisclosureCommitteeMember:
+    body = _validated(CommitteeMemberCreate, payload)
+    member = DisclosureCommitteeMember(tenant_id=actor.tenant_id, **body.model_dump())
+    db.add(member)
+    db.flush()
+    audit(
+        db,
+        action="committee_member_added",
+        tenant_id=actor.tenant_id,
+        actor_id=actor.id,
+        entity="disclosure_committee_member",
+        entity_id=member.id,
+        details={"name": member.name},
+    )
+    db.commit()
+    db.refresh(member)
+    return member
+
+
+@context_router.get("/disclosure-committee", response_model=list[CommitteeMemberOut])
+def list_committee_members(
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> list[DisclosureCommitteeMember]:
+    return list(
+        db.scalars(
+            select(DisclosureCommitteeMember).where(
+                DisclosureCommitteeMember.tenant_id == actor.tenant_id
+            )
+        ).all()
+    )
+
+
+@context_router.delete(
+    "/disclosure-committee/{member_id}", status_code=status.HTTP_204_NO_CONTENT
+)
+def remove_committee_member(
+    member_id: str,
+    actor: User = Depends(require_roles(*WRITE_ROLES)),
+    db: Session = Depends(get_db),
+) -> None:
+    member = db.get(DisclosureCommitteeMember, member_id)
+    if member is None or member.tenant_id != actor.tenant_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Committee member not found")
+    audit(
+        db,
+        action="committee_member_removed",
+        tenant_id=actor.tenant_id,
+        actor_id=actor.id,
+        entity="disclosure_committee_member",
+        entity_id=member.id,
+        details={"name": member.name},
+    )
+    db.delete(member)
+    db.commit()
+
 
 
 for routes in (

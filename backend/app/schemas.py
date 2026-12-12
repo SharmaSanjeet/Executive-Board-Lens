@@ -43,6 +43,48 @@ class ProjectOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class IncidentCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    description: str = ""
+    discovered_at: datetime
+
+
+class IncidentUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    description: str | None = None
+    discovered_at: datetime | None = None
+    status: Literal["open", "monitoring", "closed"] | None = None
+    materiality_determined_at: datetime | None = None
+
+
+class IncidentOut(BaseModel):
+    id: str
+    title: str
+    description: str
+    discovered_at: datetime
+    status: str
+    materiality_determined_at: datetime | None
+    disclosure_deadline: datetime | None
+    project_id: str | None
+    created_at: datetime
+
+
+class CommitteeMemberCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=255)
+    role: str = Field(default="", max_length=255)
+    email: str = Field(default="", max_length=255)
+
+
+class CommitteeMemberOut(BaseModel):
+    id: str
+    name: str
+    role: str
+    email: str
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 class DocumentOut(BaseModel):
     id: str
     project_id: str

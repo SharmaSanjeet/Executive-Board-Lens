@@ -7,6 +7,7 @@ from app.api import (
     documents,
     findings,
     groups,
+    incidents,
     integrations,
     projects,
     statements,
@@ -26,6 +27,7 @@ def create_app() -> FastAPI:
     app.include_router(statements.router)
     app.include_router(board.router)
     app.include_router(integrations.router)
+    app.include_router(incidents.router)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict:

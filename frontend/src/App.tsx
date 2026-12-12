@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, clearToken, getRole, getToken, login } from "./api";
 import ContextPage from "./pages/ContextPage";
+import IncidentsPage from "./pages/IncidentsPage";
 import ProjectPage from "./pages/ProjectPage";
 
 interface Project {
@@ -32,7 +33,7 @@ export default function App() {
   const [signedInAs, setSignedInAs] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [view, setView] = useState<"projects" | "context">("projects");
+  const [view, setView] = useState<"projects" | "context" | "incidents">("projects");
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
   const [newName, setNewName] = useState("");
@@ -89,6 +90,21 @@ export default function App() {
       await api(`/api/projects/${project.id}`, { method: "DELETE" });
       if (selected?.id === project.id) setSelected(null);
       await loadProjects();
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  async function openProjectById(projectId: string) {
+    setError("");
+    try {
+      let list = projects;
+      if (!list.some((p) => p.id === projectId)) {
+        list = await api<Project[]>("/api/projects");
+        setProjects(list);
+      }
+      const project = list.find((p) => p.id === projectId);
+      if (project) setSelected(project);
     } catch (err) {
       setError((err as Error).message);
     }
@@ -162,6 +178,12 @@ export default function App() {
             Projects
           </button>
           <button
+            className={view === "incidents" ? "active" : ""}
+            onClick={() => setView("incidents")}
+          >
+            Incidents
+          </button>
+          <button
             className={view === "context" ? "active" : ""}
             onClick={() => setView("context")}
           >
@@ -191,6 +213,8 @@ export default function App() {
       {error && view === "projects" && <div className="error-banner">{error}</div>}
       {view === "context" ? (
         <ContextPage />
+      ) : view === "incidents" ? (
+        <IncidentsPage onOpenProject={openProjectById} />
       ) : (
         <div className="page">
           {projects.length === 0 && (

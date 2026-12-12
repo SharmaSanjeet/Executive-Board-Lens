@@ -296,6 +296,132 @@ function OrganizationCard() {
   );
 }
 
+interface CommitteeMember {
+  id: string;
+  name: string;
+  role: string;
+  email: string;
+}
+
+function DisclosureCommitteeCard() {
+  const [members, setMembers] = useState<CommitteeMember[]>([]);
+  const [name, setName] = useState("");
+  const [role, setRole] = useState("");
+  const [email, setEmail] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api<CommitteeMember[]>("/api/context/disclosure-committee")
+      .then(setMembers)
+      .catch((e) => setError((e as Error).message));
+  }, []);
+
+  async function add(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await api("/api/context/disclosure-committee", {
+        method: "POST",
+        body: JSON.stringify({ name, role, email }),
+      });
+      setName("");
+      setRole("");
+      setEmail("");
+      setMembers(await api<CommitteeMember[]>("/api/context/disclosure-committee"));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove(id: string) {
+    setError("");
+    try {
+      await api(`/api/context/disclosure-committee/${id}`, { method: "DELETE" });
+      setMembers(await api<CommitteeMember[]>("/api/context/disclosure-committee"));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2>Disclosure Committee</h2>
+      <div className="subtitle">
+        Who convenes when a security incident may be material — legal, finance,
+        security and IR leadership. Recorded so determination decisions have a
+        documented trail.
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+      {members.length === 0 ? (
+        <div className="empty">No committee members yet.</div>
+      ) : (
+        <ul className="entity-list">
+          {members.map((m) => (
+            <li key={m.id}>
+              <span>
+                {m.name}
+                {(m.role || m.email) && (
+                  <span className="meta">
+                    {[m.role, m.email].filter(Boolean).join(" · ")}
+                  </span>
+                )}
+              </span>
+              <span className="actions">
+                <button className="ghost danger" onClick={() => void remove(m.id)}>
+                  Remove
+                </button>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <form
+        className="inline"
+        onSubmit={(e) => {
+          void add(e);
+        }}
+      >
+        <div className="field">
+          <label>Name</label>
+          <input
+            value={name}
+            placeholder="Maria Chen"
+            required
+            maxLength={255}
+            onChange={(e) => setName(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label>Role</label>
+          <input
+            value={role}
+            placeholder="General Counsel"
+            maxLength={255}
+            onChange={(e) => setRole(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label>Email</label>
+          <input
+            type="email"
+            value={email}
+            placeholder="maria@example.com"
+            maxLength={255}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <button className="primary" type="submit" disabled={busy}>
+          Add
+        </button>
+      </form>
+    </div>
+  );
+}
+
 export default function ContextPage() {
   const [report, setReport] = useState<ImportReport | null>(null);
   const [error, setError] = useState("");
@@ -316,6 +442,7 @@ export default function ContextPage() {
   return (
     <div className="page">
       <OrganizationCard />
+      <DisclosureCommitteeCard />
       <div className="card">
         <h2>Import business context</h2>
         <div className="subtitle">
