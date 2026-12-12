@@ -14,8 +14,14 @@ from app.audit import audit
 from app.business_days import disclosure_deadline
 from app.db import get_db
 from app.deps import get_current_user, require_roles
-from app.models import Incident, IncidentStatus, Project, Role, User
-from app.schemas import IncidentCreate, IncidentOut, IncidentUpdate
+from app.materiality import build_determination_brief
+from app.models import DeterminationBrief, Incident, IncidentStatus, Project, Role, User
+from app.schemas import (
+    DeterminationBriefOut,
+    IncidentCreate,
+    IncidentOut,
+    IncidentUpdate,
+)
 
 router = APIRouter(prefix="/api/incidents", tags=["incidents"])
 
@@ -166,6 +172,77 @@ def update_incident(
     db.commit()
     db.refresh(incident)
     return _incident_out(incident)
+
+
+@router.post(
+    "/{incident_id}/determination-brief",
+    response_model=DeterminationBriefOut,
+    status_code=status.HTTP_201_CREATED,
+)
+def generate_determination_brief(
+    incident_id: str,
+    actor: User = Depends(require_roles(*WRITE_ROLES)),
+    db: Session = Depends(get_db),
+) -> DeterminationBriefOut:
+    """Generate a fresh determination brief from current evidence.
+
+    Append-only: a new brief is stored every time; regenerating after new
+    findings or context arrive is the expected workflow. The brief is
+    decision support for the committee — never a legal conclusion.
+    """
+    incident = _get_incident_or_404(db, incident_id, actor.tenant_id)
+    result = build_determination_brief(db, incident)
+    brief = DeterminationBrief(
+        tenant_id=incident.tenant_id,
+        incident_id=incident.id,
+        recommendation=result.recommendation,
+        confidence=result.confidence,
+        summary=result.summary,
+        factors=result.factors,
+        gaps=result.gaps,
+        committee_questions=result.committee_questions,
+    )
+    db.add(brief)
+    db.flush()
+    audit(
+        db,
+        action="determination_brief_generated",
+        tenant_id=incident.tenant_id,
+        actor_id=actor.id,
+        entity="determination_brief",
+        entity_id=brief.id,
+        details={
+            "incident_id": incident.id,
+            "recommendation": brief.recommendation,
+            "confidence": brief.confidence,
+            "factors": len(brief.factors),
+            "gaps": len(brief.gaps),
+        },
+    )
+    db.commit()
+    db.refresh(brief)
+    return brief
+
+
+@router.get("/{incident_id}/determination-brief", response_model=DeterminationBriefOut)
+def get_determination_brief(
+    incident_id: str,
+    actor: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DeterminationBriefOut:
+    _get_incident_or_404(db, incident_id, actor.tenant_id)
+    brief = db.scalar(
+        select(DeterminationBrief)
+        .where(DeterminationBrief.incident_id == incident_id)
+        .order_by(DeterminationBrief.created_at.desc())
+        .limit(1)
+    )
+    if brief is None or brief.tenant_id != actor.tenant_id:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "No determination brief generated yet for this incident.",
+        )
+    return brief
 
 
 @router.delete("/{incident_id}", status_code=status.HTTP_204_NO_CONTENT)

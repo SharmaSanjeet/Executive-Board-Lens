@@ -85,6 +85,27 @@ class CommitteeMemberOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class DeterminationFactor(BaseModel):
+    dimension: str
+    direction: Literal["material", "immaterial", "neutral"]
+    statement: str
+    evidence: list[str] = Field(default_factory=list)
+
+
+class DeterminationBriefOut(BaseModel):
+    id: str
+    incident_id: str
+    recommendation: Literal["material_indicated", "not_indicated", "inconclusive"]
+    confidence: Literal["low", "medium", "high"]
+    summary: str
+    factors: list[DeterminationFactor] = Field(default_factory=list)
+    gaps: list[str] = Field(default_factory=list)
+    committee_questions: list[str] = Field(default_factory=list)
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 class DocumentOut(BaseModel):
     id: str
     project_id: str

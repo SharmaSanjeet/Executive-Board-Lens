@@ -411,3 +411,29 @@ class DisclosureCommitteeMember(Base):
     email: Mapped[str] = mapped_column(Text, nullable=False, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
+
+class DeterminationBrief(Base):
+    """Evidence-linked factors supporting a materiality determination.
+
+    Append-only: every generation stores a new row; the latest is the
+    active brief. This engine is decision support — it never concludes
+    legal materiality. Regenerating after new evidence arrives is
+    expected; the history is the trail.
+    """
+    __tablename__ = "determination_briefs"
+    __table_args__ = (
+        Index("ix_determination_briefs_tenant_incident", "tenant_id", "incident_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(String(32), ForeignKey("tenants.id"), nullable=False)
+    incident_id: Mapped[str] = mapped_column(String(32), ForeignKey("incidents.id"), nullable=False, index=True)
+    recommendation: Mapped[str] = mapped_column(String(32), nullable=False)
+    confidence: Mapped[str] = mapped_column(String(16), nullable=False)
+    summary: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    factors: Mapped[list] = mapped_column(JSON, default=list)
+    gaps: Mapped[list] = mapped_column(JSON, default=list)
+    committee_questions: Mapped[list] = mapped_column(JSON, default=list)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+

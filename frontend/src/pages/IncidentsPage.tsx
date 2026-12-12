@@ -129,6 +129,165 @@ function NewIncidentForm({ onCreated }: { onCreated: () => Promise<void> }) {
   );
 }
 
+type Recommendation = "material_indicated" | "not_indicated" | "inconclusive";
+
+interface DeterminationFactor {
+  dimension: string;
+  direction: "material" | "immaterial" | "neutral";
+  statement: string;
+  evidence: string[];
+}
+
+interface DeterminationBrief {
+  id: string;
+  incident_id: string;
+  recommendation: Recommendation;
+  confidence: "low" | "medium" | "high";
+  summary: string;
+  factors: DeterminationFactor[];
+  gaps: string[];
+  committee_questions: string[];
+  created_at: string;
+}
+
+const RECOMMENDATION_LABELS: Record<Recommendation, string> = {
+  material_indicated: "Materiality indicated",
+  not_indicated: "Not indicated",
+  inconclusive: "Inconclusive",
+};
+
+const DIMENSION_LABELS: Record<string, string> = {
+  regulatory: "Regulatory",
+  financial: "Financial",
+  operational: "Operational",
+  technical: "Technical",
+};
+
+function DeterminationBriefCard({ incidentId }: { incidentId: string }) {
+  const [brief, setBrief] = useState<DeterminationBrief | null>(null);
+  const [missing, setMissing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const canGenerate = getRole() !== "viewer";
+
+  useEffect(() => {
+    setBrief(null);
+    setMissing(false);
+    setError("");
+    api<DeterminationBrief>(`/api/incidents/${incidentId}/determination-brief`)
+      .then(setBrief)
+      .catch((err) => {
+        const message = (err as Error).message;
+        if (message.toLowerCase().includes("no determination brief")) setMissing(true);
+        else setError(message);
+      });
+  }, [incidentId]);
+
+  async function generate() {
+    setBusy(true);
+    setError("");
+    try {
+      const created = await api<DeterminationBrief>(
+        `/api/incidents/${incidentId}/determination-brief`,
+        { method: "POST" },
+      );
+      setBrief(created);
+      setMissing(false);
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="card brief-card">
+      <h3>Determination brief</h3>
+      <div className="subtitle">
+        Evidence-linked factors for the disclosure committee. Decision support
+        with a documented trail — not a legal conclusion.
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+      {missing && (
+        <div className="empty">
+          No brief generated yet. Generate one to assemble the factors from the
+          IR workspace findings and business context.
+        </div>
+      )}
+      {brief && (
+        <>
+          <div className={`brief-banner brief-${brief.recommendation}`}>
+            <span className="brief-rec">
+              {RECOMMENDATION_LABELS[brief.recommendation]}
+            </span>
+            <span className="brief-meta">
+              {brief.confidence} confidence · generated {fmtDate(brief.created_at)}
+            </span>
+          </div>
+          <p className="brief-summary">{brief.summary}</p>
+          {brief.factors.length > 0 ? (
+            <ul className="brief-factors">
+              {brief.factors.map((factor, i) => (
+                <li key={i}>
+                  <div className="brief-factor-head">
+                    <span className={`badge dir-${factor.direction}`}>
+                      {factor.direction}
+                    </span>
+                    <span className="brief-dimension">
+                      {DIMENSION_LABELS[factor.dimension] ?? factor.dimension}
+                    </span>
+                  </div>
+                  <div className="brief-statement">{factor.statement}</div>
+                  {factor.evidence.length > 0 && (
+                    <ul className="brief-evidence">
+                      {factor.evidence.map((e, j) => (
+                        <li key={j}>{e}</li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="empty">No factors — the engine found no evidence to weigh.</div>
+          )}
+          {brief.gaps.length > 0 && (
+            <div className="brief-gaps">
+              <h4>Evidence gaps</h4>
+              <ul>
+                {brief.gaps.map((gap, i) => (
+                  <li key={i}>{gap}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {brief.committee_questions.length > 0 && (
+            <div className="brief-questions">
+              <h4>Questions for the committee</h4>
+              <ol>
+                {brief.committee_questions.map((q, i) => (
+                  <li key={i}>{q}</li>
+                ))}
+              </ol>
+            </div>
+          )}
+          <div className="meta">
+            Regenerating stores a new version — previous briefs stay on the
+            audit trail. Same inputs always produce the same factors.
+          </div>
+        </>
+      )}
+      {canGenerate && (
+        <div className="statement-actions">
+          <button className="primary" disabled={busy} onClick={() => void generate()}>
+            {busy ? "Generating…" : brief ? "Regenerate brief" : "Generate determination brief"}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function IncidentDetail({
   incident,
   onOpenProject,
@@ -169,8 +328,9 @@ function IncidentDetail({
   }
 
   return (
-    <div className="card">
-      <h2>{incident.title}</h2>
+    <>
+      <div className="card">
+        <h2>{incident.title}</h2>
       <div className="subtitle">{incident.description || "No description."}</div>
       {error && <div className="error-banner">{error}</div>}
       <div className="kv">
@@ -226,7 +386,9 @@ function IncidentDetail({
         Once the disclosure clock starts, the determination timestamp is
         immutable. Weekends are skipped; holidays are not modeled.
       </div>
-    </div>
+      </div>
+      <DeterminationBriefCard incidentId={incident.id} />
+    </>
   );
 }
 

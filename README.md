@@ -94,6 +94,9 @@ Core principles baked into the design:
 Incident reported (title, description, discovered_at)
   -> IR workspace auto-created ("IR: {title}" project)
        report upload, findings, context matching — the same pipeline
+  -> Determination brief generated  [deterministic engine: same inputs
+       always produce the same factors — regulatory, financial,
+       operational, technical — plus evidence gaps and committee questions]
   -> Disclosure committee convened (roster in Business Context)
   -> Materiality determined  [timestamp: immutable once set]
   -> 4-business-day countdown (weekends skipped, holidays not modeled)
@@ -101,9 +104,11 @@ Incident reported (title, description, discovered_at)
 ```
 
 Positioning: this is **decision support with a documented trail** — it never
-tells you whether you are legally material. The determination itself stays a
-human, committee-level judgment; the platform guarantees the timeline and the
-record around that judgment.
+tells you whether you are legally material. The brief is assembled by a
+deterministic engine (no LLM in the path, so the same inputs always yield the
+same factors — that reproducibility is deliberate), and the determination
+itself stays a human, committee-level judgment; the platform guarantees the
+timeline and the record around that judgment.
 
 ## Screenshots
 
@@ -115,6 +120,8 @@ record around that judgment.
 | ![Statements](screenshots/05-statements.png) | ![Review](screenshots/07-review.png) |
 | **Incidents** — live disclosure countdowns: due, overdue, no clock yet | **Incident detail** — immutable determination, deadline, IR workspace link |
 | ![Incidents](screenshots/09-incidents.png) | ![Incident detail](screenshots/10-incident-detail.png) |
+| **Determination brief** — materiality-indicated factors with evidence | **Determination brief** — inconclusive with explicit evidence gaps |
+| ![Brief](screenshots/13-determination-brief.png) | ![Brief gaps](screenshots/14-determination-brief-gaps.png) |
 | **Disclosure committee** — who convenes when an incident may be material | **Business context** — assets, processes, revenue streams, regulations |
 | ![Committee](screenshots/11-disclosure-committee.png) | ![Context](screenshots/08-business-context.png) |
 | **Projects** — assessments and incident IR workspaces side by side | **Onboarding checklist** — guided pipeline steps, jump-to-action |
@@ -137,10 +144,15 @@ record around that judgment.
 3. **Incidents** *(top nav)* — when a security incident lands, open it here
    (title, description, discovered-at). Each incident automatically gets an
    **IR workspace** — a project where the IR report and findings run through
-   the normal pipeline. When the disclosure committee concludes materiality,
-   click **"Materiality determined — start clock"**: the timestamp is locked
-   (immutable, audited), and the 4-business-day countdown appears on the
-   list — `DUE IN X BUSINESS DAYS`, `OVERDUE`, or `NO CLOCK YET`.
+   the normal pipeline. Click **"Generate determination brief"** to assemble
+   the evidence-linked factors (regulatory duties, asset criticality, finding
+   severity, financial exposure vs. your materiality threshold), the evidence
+   gaps, and the questions the committee must answer — regenerating stores a
+   new version while previous briefs stay on the trail. When the disclosure
+   committee concludes materiality, click **"Materiality determined — start
+   clock"**: the timestamp is locked (immutable, audited), and the
+   4-business-day countdown appears on the list — `DUE IN X BUSINESS DAYS`,
+   `OVERDUE`, or `NO CLOCK YET`.
 4. **Projects** — open the demo project or create a new one (name +
    description). The onboarding checklist card tracks your pipeline:
    Upload → Extract → Group → Draft → Approve.
@@ -227,9 +239,9 @@ Jira and scanner imports, review and board-pack features all work without it.
 
 ### Running tests
 
-254 tests (auth, RBAC, tenant isolation, ingest, extraction, translation,
+272 tests (auth, RBAC, tenant isolation, ingest, extraction, translation,
 review workflow, board pack, Jira and scanner integrations, incident
-disclosure clock, disclosure committee):
+disclosure clock, disclosure committee, materiality determination engine):
 
 ```bash
 docker compose run --rm --no-deps -v "$(pwd)/backend:/app" api pytest tests -q
@@ -337,6 +349,10 @@ beyond a trusted network:
 - The materiality determination is a human, committee-level judgment — the
   platform tracks the clock and the trail; it does not tell you whether you
   are legally material (and is not legal advice)
+- The determination engine matches findings to business-context assets by
+  name and parses the financial threshold from its text — a typo in either
+  surfaces as an evidence gap rather than a silent wrong answer, but verify
+  the parsed values
 - Evidence redaction is regex-based (best effort), not format-aware
 - Jira Server/Data Center (REST v2 + PAT) and Nessus `.nessus` formats are
   recognized gaps, not started
