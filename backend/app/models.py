@@ -437,3 +437,31 @@ class DeterminationBrief(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class DeterminationMemo(Base):
+    """The committee's formal materiality determination, with versions.
+
+    Append-only like the briefs: every recording stores a new row and
+    increments the version; the latest row is the active memo. The version
+    history documents what the committee knew, decided, and when — decision
+    support with a documented trail, never a legal conclusion. The memo
+    snapshots the brief (by reference — brief rows are immutable) and the
+    attendees roster, so later edits to either cannot rewrite the record.
+    """
+    __tablename__ = "determination_memos"
+    __table_args__ = (
+        UniqueConstraint("incident_id", "version", name="uq_determination_memos_version"),
+        Index("ix_determination_memos_tenant_incident", "tenant_id", "incident_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=new_id)
+    tenant_id: Mapped[str] = mapped_column(String(32), ForeignKey("tenants.id"), nullable=False)
+    incident_id: Mapped[str] = mapped_column(String(32), ForeignKey("incidents.id"), nullable=False, index=True)
+    version: Mapped[int] = mapped_column(nullable=False)
+    decision: Mapped[str] = mapped_column(String(32), nullable=False)
+    rationale: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    attendees: Mapped[list] = mapped_column(JSON, default=list)
+    brief_id: Mapped[str] = mapped_column(String(32), ForeignKey("determination_briefs.id"), nullable=False)
+    decided_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+

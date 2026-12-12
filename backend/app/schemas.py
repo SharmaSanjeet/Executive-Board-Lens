@@ -106,6 +106,30 @@ class DeterminationBriefOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class MemoAttendee(BaseModel):
+    name: str
+    role: str = ""
+
+
+class DeterminationMemoCreate(BaseModel):
+    decision: Literal["material", "not_material"]
+    rationale: str = Field(min_length=1, max_length=8000)
+    attendee_ids: list[str] = Field(default_factory=list)
+    decided_at: datetime | None = None
+
+
+class DeterminationMemoOut(BaseModel):
+    id: str
+    incident_id: str
+    version: int
+    decision: Literal["material", "not_material"]
+    rationale: str
+    attendees: list[MemoAttendee] = Field(default_factory=list)
+    brief: DeterminationBriefOut
+    decided_at: datetime
+    created_at: datetime
+
+
 class DocumentOut(BaseModel):
     id: str
     project_id: str

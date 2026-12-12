@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, getRole } from "../api";
+import { api, download, getRole } from "../api";
 
 type IncidentStatus = "open" | "monitoring" | "closed";
 
@@ -288,6 +288,266 @@ function DeterminationBriefCard({ incidentId }: { incidentId: string }) {
   );
 }
 
+interface MemoAttendee {
+  name: string;
+  role: string;
+}
+
+interface DeterminationMemo {
+  id: string;
+  incident_id: string;
+  version: number;
+  decision: "material" | "not_material";
+  rationale: string;
+  attendees: MemoAttendee[];
+  brief: DeterminationBrief;
+  decided_at: string;
+  created_at: string;
+}
+
+interface CommitteeMember {
+  id: string;
+  name: string;
+  role: string;
+}
+
+function DeterminationMemoCard({
+  incident,
+  onChanged,
+}: {
+  incident: Incident;
+  onChanged: () => Promise<void>;
+}) {
+  const [memo, setMemo] = useState<DeterminationMemo | null>(null);
+  const [versions, setVersions] = useState<DeterminationMemo[]>([]);
+  const [members, setMembers] = useState<CommitteeMember[]>([]);
+  const [showForm, setShowForm] = useState(false);
+  const [decision, setDecision] = useState<"material" | "not_material">("material");
+  const [rationale, setRationale] = useState("");
+  const [decided, setDecided] = useState("");
+  const [attendeeIds, setAttendeeIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const canWrite = getRole() !== "viewer";
+
+  useEffect(() => {
+    setMemo(null);
+    setVersions([]);
+    setError("");
+    setShowForm(false);
+    api<DeterminationMemo>(`/api/incidents/${incident.id}/determination-memo`)
+      .then((m) => {
+        setMemo(m);
+        return api<DeterminationMemo[]>(
+          `/api/incidents/${incident.id}/determination-memos`,
+        );
+      })
+      .then(setVersions)
+      .catch(() => {
+        /* no memo yet — that's the pre-decision state */
+      });
+    api<CommitteeMember[]>("/api/context/disclosure-committee")
+      .then(setMembers)
+      .catch(() => setMembers([]));
+  }, [incident.id]);
+
+  async function submit() {
+    setBusy(true);
+    setError("");
+    try {
+      const body: Record<string, unknown> = {
+        decision,
+        rationale,
+        attendee_ids: attendeeIds,
+      };
+      if (decided) body.decided_at = new Date(decided).toISOString();
+      const created = await api<DeterminationMemo>(
+        `/api/incidents/${incident.id}/determination-memo`,
+        { method: "POST", body: JSON.stringify(body) },
+      );
+      setMemo(created);
+      setVersions(
+        (await api<DeterminationMemo[]>(
+          `/api/incidents/${incident.id}/determination-memos`,
+        )),
+      );
+      setShowForm(false);
+      setRationale("");
+      setDecided("");
+      setAttendeeIds([]);
+      await onChanged();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function exportMemo(format: "pdf" | "docx") {
+    setError("");
+    try {
+      await download(
+        `/api/incidents/${incident.id}/determination-memo/export?file_format=${format}`,
+        `materiality-memo-v${memo?.version ?? 1}.${format}`,
+      );
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  }
+
+  const showMemoForm = canWrite && (!memo || showForm);
+
+  return (
+    <div className="card memo-card">
+      <h3>Determination memo</h3>
+      <div className="subtitle">
+        The committee's formal, versioned record. Re-determinations are new
+        versions — the history is the trail. A "material" decision starts the
+        disclosure clock if it hasn't started; the original clock start is
+        immutable.
+      </div>
+      {error && <div className="error-banner">{error}</div>}
+
+      {showMemoForm && (
+        <form
+          className="inline"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void submit();
+          }}
+        >
+          <div className="field">
+            <label>Committee decision</label>
+            <select
+              value={decision}
+              onChange={(e) => setDecision(e.target.value as "material" | "not_material")}
+            >
+              <option value="material">Material</option>
+              <option value="not_material">Not material</option>
+            </select>
+          </div>
+          <div className="field">
+            <label>Decided at (optional — defaults to now)</label>
+            <input
+              type="datetime-local"
+              value={decided}
+              onChange={(e) => setDecided(e.target.value)}
+            />
+          </div>
+          <div className="field wide">
+            <label>Rationale</label>
+            <textarea
+              value={rationale}
+              required
+              maxLength={8000}
+              rows={4}
+              placeholder="What the committee weighed, and why it reached this decision"
+              onChange={(e) => setRationale(e.target.value)}
+            />
+          </div>
+          {members.length > 0 && (
+            <div className="field wide">
+              <label>Attendees</label>
+              <div className="memo-attendee-picker">
+                {members.map((m) => (
+                  <label key={m.id} className="check">
+                    <input
+                      type="checkbox"
+                      checked={attendeeIds.includes(m.id)}
+                      onChange={(e) =>
+                        setAttendeeIds((prev) =>
+                          e.target.checked
+                            ? [...prev, m.id]
+                            : prev.filter((id) => id !== m.id),
+                        )
+                      }
+                    />
+                    {m.name}
+                    {m.role && <span className="meta"> — {m.role}</span>}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
+          <button className="primary" type="submit" disabled={busy || !rationale.trim()}>
+            {busy ? "Recording…" : memo ? "Record new version" : "Record committee decision"}
+          </button>
+          {memo && (
+            <button type="button" className="ghost" onClick={() => setShowForm(false)}>
+              Cancel
+            </button>
+          )}
+        </form>
+      )}
+
+      {memo && (
+        <>
+          <div className={`memo-banner memo-${memo.decision}`}>
+            <span className="brief-rec">
+              {memo.decision === "material" ? "Material" : "Not material"}
+            </span>
+            <span className="brief-meta">
+              version {memo.version} · decided {fmtDate(memo.decided_at)}
+            </span>
+          </div>
+          <div className="kv">
+            <div>
+              <span className="k">Attendees</span>
+              <span className="v">
+                {memo.attendees.length > 0
+                  ? memo.attendees
+                      .map((a) => a.name + (a.role ? ` (${a.role})` : ""))
+                      .join(", ")
+                  : "—"}
+              </span>
+            </div>
+            <div>
+              <span className="k">Based on brief</span>
+              <span className="v">
+                {memo.brief.recommendation.replace("_", " ")} ({memo.brief.confidence}{" "}
+                confidence)
+              </span>
+            </div>
+          </div>
+          <p className="brief-summary">{memo.rationale}</p>
+          {versions.length > 1 && (
+            <div className="memo-history">
+              <h4>Version history</h4>
+              <ul>
+                {versions.map((v) => (
+                  <li key={v.id}>
+                    <span className={`badge ${v.decision === "material" ? "dir-material" : "dir-immaterial"}`}>
+                      v{v.version}
+                    </span>{" "}
+                    {v.decision === "material" ? "Material" : "Not material"} —
+                    decided {fmtDate(v.decided_at)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="statement-actions">
+            <button className="ghost" onClick={() => void exportMemo("pdf")}>
+              Download memo (PDF)
+            </button>
+            <button className="ghost" onClick={() => void exportMemo("docx")}>
+              Download memo (DOCX)
+            </button>
+            {canWrite && !showForm && (
+              <button className="ghost" onClick={() => setShowForm(true)}>
+                Record re-determination
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {!memo && !showMemoForm && (
+        <div className="empty">No memo recorded yet.</div>
+      )}
+    </div>
+  );
+}
+
 function IncidentDetail({
   incident,
   onOpenProject,
@@ -388,6 +648,7 @@ function IncidentDetail({
       </div>
       </div>
       <DeterminationBriefCard incidentId={incident.id} />
+      <DeterminationMemoCard incident={incident} onChanged={onChanged} />
     </>
   );
 }
