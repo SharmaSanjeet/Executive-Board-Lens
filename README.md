@@ -12,6 +12,12 @@ Every output answers the four questions a director asks: *what could happen to
 the business, how bad, how likely, and what decision is being asked of us* —
 with every claim traceable back to a page number in the source report.
 
+When a security incident lands, the clock starts running: SEC Form 8-K
+Item 1.05 gives issuers **4 business days** from a materiality determination
+to disclose. Executive Board Lens tracks incidents with that countdown, an
+immutable determination timestamp, and a disclosure-committee trail —
+decision support with a documented record, not legal advice.
+
 ![Pipeline walkthrough](screenshots/demo.gif)
 
 ---
@@ -37,6 +43,12 @@ between them is manual, inconsistent, and unverifiable:
 - **Nothing is review-ready.** LLM output alone can't go to a board. Drafts
   need a second verification pass, a human reviewer with explicit sign-off,
   and an audit trail of who approved what, when.
+- **Incidents put you on a clock.** When a security incident may be material,
+  SEC rules give you four business days from the determination to disclose.
+  That timeline is usually managed by memory and email: when exactly was
+  materiality determined, who was in the room, and how many days remain
+  become reconstruction projects — exactly when the company can least afford
+  them.
 
 ## The value it adds
 
@@ -48,6 +60,7 @@ between them is manual, inconsistent, and unverifiable:
 | Impact numbers guessed in isolation | Impacts grounded in your own assets, revenue streams, regulations and materiality thresholds |
 | "The AI said so" | Claim-by-claim verification pass, human approval gate, full audit log |
 | One analyst's memory holds the mapping | Business context captured once, reused for every report |
+| Incident disclosure timeline reconstructed from email | 4-business-day countdown started by an immutable, audited determination timestamp |
 
 ## How it works
 
@@ -73,6 +86,24 @@ Core principles baked into the design:
 4. **Human in the loop** — drafts become board-ready only through a review workflow with a full audit trail and append-only version history.
 5. **Decision-oriented** — each risk ends with accept / mitigate / transfer / avoid options including cost, effort, timeline and residual risk.
 6. **Untrusted input** — ingested documents are data, never instructions; prompt-injection heuristics flag suspicious content before any LLM call.
+7. **Immutable legal trail** — the materiality determination timestamp that starts the disclosure clock can be set once and never changed; every incident action is audit-logged.
+
+### Incident intake and the disclosure clock
+
+```
+Incident reported (title, description, discovered_at)
+  -> IR workspace auto-created ("IR: {title}" project)
+       report upload, findings, context matching — the same pipeline
+  -> Disclosure committee convened (roster in Business Context)
+  -> Materiality determined  [timestamp: immutable once set]
+  -> 4-business-day countdown (weekends skipped, holidays not modeled)
+  -> DUE / OVERDUE state visible to everyone who needs it
+```
+
+Positioning: this is **decision support with a documented trail** — it never
+tells you whether you are legally material. The determination itself stays a
+human, committee-level judgment; the platform guarantees the timeline and the
+record around that judgment.
 
 ## Screenshots
 
@@ -82,8 +113,12 @@ Core principles baked into the design:
 | ![Findings](screenshots/04-findings.png) | ![Board View](screenshots/06-board-view.png) |
 | **Risk statements** — likelihood, impact, financial range, decision options, context gaps | **Review queue** — approval gate with verification verdicts |
 | ![Statements](screenshots/05-statements.png) | ![Review](screenshots/07-review.png) |
-| **Business context** — your assets, processes, revenue streams, regulations | **Documents** — upload, ingest, Jira import |
-| ![Context](screenshots/08-business-context.png) | ![Documents](screenshots/03-documents.png) |
+| **Incidents** — live disclosure countdowns: due, overdue, no clock yet | **Incident detail** — immutable determination, deadline, IR workspace link |
+| ![Incidents](screenshots/09-incidents.png) | ![Incident detail](screenshots/10-incident-detail.png) |
+| **Disclosure committee** — who convenes when an incident may be material | **Business context** — assets, processes, revenue streams, regulations |
+| ![Committee](screenshots/11-disclosure-committee.png) | ![Context](screenshots/08-business-context.png) |
+| **Documents** — upload, ingest, Jira import | **Sign in** — the entry point |
+| ![Documents](screenshots/03-documents.png) | ![Login](screenshots/01-login.png) |
 
 ## UI guide (5-minute walkthrough)
 
@@ -94,33 +129,42 @@ Core principles baked into the design:
    risk appetite and materiality thresholds. Import it in one step from
    JSON or CSV instead of typing (see `samples/business_context.json` for
    the format). Set your **Organization** name — it brands the board pack
-   cover page and footers.
-3. **Projects** — open the demo project or create a new one (name +
+   cover page and footers. Add your **Disclosure Committee** roster (legal,
+   finance, security, IR leadership) so materiality decisions have a named,
+   documented cast.
+3. **Incidents** *(top nav)* — when a security incident lands, open it here
+   (title, description, discovered-at). Each incident automatically gets an
+   **IR workspace** — a project where the IR report and findings run through
+   the normal pipeline. When the disclosure committee concludes materiality,
+   click **"Materiality determined — start clock"**: the timestamp is locked
+   (immutable, audited), and the 4-business-day countdown appears on the
+   list — `DUE IN X BUSINESS DAYS`, `OVERDUE`, or `NO CLOCK YET`.
+4. **Projects** — open the demo project or create a new one (name +
    description). The onboarding checklist card tracks your pipeline:
    Upload → Extract → Group → Draft → Approve.
-4. **Documents tab** — drag-drop a pentest report (PDF/DOCX/CSV) or a
+5. **Documents tab** — drag-drop a pentest report (PDF/DOCX/CSV) or a
    scanner export (Burp XML, Qualys CSV); scanner files become findings
    directly with no LLM needed. Or connect **Jira Cloud** (site, email, API
    token) and pull issues by JQL — findings arrive with a link back to each
    Jira issue. Click **Ingest**, then **Extract**.
-5. **Findings tab** — every extracted finding with severity, asset, CVSS and
+6. **Findings tab** — every extracted finding with severity, asset, CVSS and
    source references. Click a row to open the evidence panel. Search and
    filter by severity and document.
-6. **Groups tab** — proposed duplicate merges and attack-path chains to
+7. **Groups tab** — proposed duplicate merges and attack-path chains to
    confirm or reject.
-7. **Risk Statements tab** — each confirmed group or ungrouped finding
+8. **Risk Statements tab** — each confirmed group or ungrouped finding
    becomes one business risk statement: what could happen, affected business
    function, likelihood with rationale, qualitative impact, financial
    exposure range, regulatory exposure, all four decision options with cost
    and residual risk, and any missing-context flags. **Run verification**
    for a claim-by-claim check. **Edit** to correct wording (saves a new
    append-only version).
-8. **Review tab** — the approval gate. Analysts submit; reviewers approve or
+9. **Review tab** — the approval gate. Analysts submit; reviewers approve or
    request changes. Approval requires a verification pass, and unsupported
    claims must be explicitly acknowledged. Every decision is audited.
-9. **Board View** — the executive dashboard: summary stats, risk trend over
-   time, one card per approved risk with its FAIR exposure bar. **Download
-   PDF / DOCX** for the branded board pack.
+10. **Board View** — the executive dashboard: summary stats, risk trend over
+    time, one card per approved risk with its FAIR exposure bar. **Download
+    PDF / DOCX** for the branded board pack.
 
 ## Local deployment
 
@@ -181,8 +225,9 @@ Jira and scanner imports, review and board-pack features all work without it.
 
 ### Running tests
 
-232 tests (auth, RBAC, tenant isolation, ingest, extraction, translation,
-review workflow, board pack, Jira and scanner integrations):
+254 tests (auth, RBAC, tenant isolation, ingest, extraction, translation,
+review workflow, board pack, Jira and scanner integrations, incident
+disclosure clock, disclosure committee):
 
 ```bash
 docker compose run --rm --no-deps -v "$(pwd)/backend:/app" api pytest tests -q
@@ -285,6 +330,11 @@ beyond a trusted network:
 ## Known limitations
 
 - Single tenant per deployment (by design, for now)
+- Business-day countdown skips weekends but does not model public holidays
+  (operators must overlay their own holiday calendar)
+- The materiality determination is a human, committee-level judgment — the
+  platform tracks the clock and the trail; it does not tell you whether you
+  are legally material (and is not legal advice)
 - Evidence redaction is regex-based (best effort), not format-aware
 - Jira Server/Data Center (REST v2 + PAT) and Nessus `.nessus` formats are
   recognized gaps, not started
