@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 
 from app.api import (
+    audit,
     auth,
     board,
     context,
@@ -28,6 +29,7 @@ def create_app() -> FastAPI:
     app.include_router(board.router)
     app.include_router(integrations.router)
     app.include_router(incidents.router)
+    app.include_router(audit.router)
 
     @app.get("/api/health", tags=["meta"])
     def health() -> dict:

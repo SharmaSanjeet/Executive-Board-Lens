@@ -124,14 +124,14 @@ timeline and the record around that judgment.
 | ![Incidents](screenshots/09-incidents.png) | ![Incident detail](screenshots/10-incident-detail.png) |
 | **Determination brief** — materiality-indicated factors with evidence | **Determination brief** — inconclusive with explicit evidence gaps |
 | ![Brief](screenshots/13-determination-brief.png) | ![Brief gaps](screenshots/14-determination-brief-gaps.png) |
-| **Determination memo** — versioned committee record, exportable | **Disclosure committee** — who convenes when an incident may be material |
-| ![Memo](screenshots/15-determination-memo.png) | ![Committee](screenshots/11-disclosure-committee.png) |
-| **Business context** — assets, processes, revenue streams, regulations | **Projects** — assessments and incident IR workspaces side by side |
-| ![Context](screenshots/08-business-context.png) | ![Projects](screenshots/02-projects.png) |
-| **Onboarding checklist** — guided pipeline steps, jump-to-action | **Documents** — upload, ingest, Jira import |
-| ![Onboarding](screenshots/12-onboarding.png) | ![Documents](screenshots/03-documents.png) |
-| **Sign in** — the entry point | |
-| ![Login](screenshots/01-login.png) | |
+| **Determination memo** — versioned committee record, exportable | **Audit Committee dashboard** — clocks, stats, 8-K readiness at a glance |
+| ![Memo](screenshots/15-determination-memo.png) | ![Audit dashboard](screenshots/16-audit-committee-dashboard.png) |
+| **Disclosure committee** — who convenes when an incident may be material | **Business context** — assets, processes, revenue streams, regulations |
+| ![Committee](screenshots/11-disclosure-committee.png) | ![Context](screenshots/08-business-context.png) |
+| **Projects** — assessments and incident IR workspaces side by side | **Onboarding checklist** — guided pipeline steps, jump-to-action |
+| ![Projects](screenshots/02-projects.png) | ![Onboarding](screenshots/12-onboarding.png) |
+| **Documents** — upload, ingest, Jira import | **Sign in** — the entry point |
+| ![Documents](screenshots/03-documents.png) | ![Login](screenshots/01-login.png) |
 
 ## UI guide (5-minute walkthrough)
 
@@ -161,30 +161,38 @@ timeline and the record around that judgment.
    is the trail. **Download memo (PDF/DOCX)** exports the branded,
    standalone record. The countdown appears on the incident list —
    `DUE IN X BUSINESS DAYS`, `OVERDUE`, or `NO CLOCK YET`.
-4. **Projects** — open the demo project or create a new one (name +
+4. **Audit Committee** *(top nav)* — the oversight screen: every incident
+   with its clock (`N business days left`, `Overdue`, `No clock yet`),
+   the latest brief recommendation and memo version as chips, and a
+   per-incident **8-K readiness** checklist (findings extracted → brief
+   generated → memo recorded → clock started → within window). Plus
+   summary stats and the committee roster. Read-only by design — the work
+   happens in Incidents.
+
+5. **Projects** — open the demo project or create a new one (name +
    description). The onboarding checklist card tracks your pipeline:
    Upload → Extract → Group → Draft → Approve.
-5. **Documents tab** — drag-drop a pentest report (PDF/DOCX/CSV) or a
+6. **Documents tab** — drag-drop a pentest report (PDF/DOCX/CSV) or a
    scanner export (Burp XML, Qualys CSV); scanner files become findings
    directly with no LLM needed. Or connect **Jira Cloud** (site, email, API
    token) and pull issues by JQL — findings arrive with a link back to each
    Jira issue. Click **Ingest**, then **Extract**.
-6. **Findings tab** — every extracted finding with severity, asset, CVSS and
+7. **Findings tab** — every extracted finding with severity, asset, CVSS and
    source references. Click a row to open the evidence panel. Search and
    filter by severity and document.
-7. **Groups tab** — proposed duplicate merges and attack-path chains to
+8. **Groups tab** — proposed duplicate merges and attack-path chains to
    confirm or reject.
-8. **Risk Statements tab** — each confirmed group or ungrouped finding
+9. **Risk Statements tab** — each confirmed group or ungrouped finding
    becomes one business risk statement: what could happen, affected business
    function, likelihood with rationale, qualitative impact, financial
    exposure range, regulatory exposure, all four decision options with cost
    and residual risk, and any missing-context flags. **Run verification**
    for a claim-by-claim check. **Edit** to correct wording (saves a new
    append-only version).
-9. **Review tab** — the approval gate. Analysts submit; reviewers approve or
+10. **Review tab** — the approval gate. Analysts submit; reviewers approve or
    request changes. Approval requires a verification pass, and unsupported
    claims must be explicitly acknowledged. Every decision is audited.
-10. **Board View** — the executive dashboard: summary stats, risk trend over
+11. **Board View** — the executive dashboard: summary stats, risk trend over
     time, one card per approved risk with its FAIR exposure bar. **Download
     PDF / DOCX** for the branded board pack.
 
@@ -247,10 +255,10 @@ Jira and scanner imports, review and board-pack features all work without it.
 
 ### Running tests
 
-287 tests (auth, RBAC, tenant isolation, ingest, extraction, translation,
+296 tests (auth, RBAC, tenant isolation, ingest, extraction, translation,
 review workflow, board pack, Jira and scanner integrations, incident
 disclosure clock, disclosure committee, materiality determination engine,
-versioned determination memos):
+versioned determination memos, audit-committee dashboard):
 
 ```bash
 docker compose run --rm --no-deps -v "$(pwd)/backend:/app" api pytest tests -q

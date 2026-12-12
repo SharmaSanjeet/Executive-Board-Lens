@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api, clearToken, getRole, getToken, login } from "./api";
+import AuditCommitteePage from "./pages/AuditCommitteePage";
 import ContextPage from "./pages/ContextPage";
 import IncidentsPage from "./pages/IncidentsPage";
 import ProjectPage from "./pages/ProjectPage";
@@ -33,7 +34,7 @@ export default function App() {
   const [signedInAs, setSignedInAs] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
-  const [view, setView] = useState<"projects" | "context" | "incidents">("projects");
+  const [view, setView] = useState<"projects" | "context" | "incidents" | "audit">("projects");
   const [projects, setProjects] = useState<Project[]>([]);
   const [selected, setSelected] = useState<Project | null>(null);
   const [newName, setNewName] = useState("");
@@ -184,6 +185,12 @@ export default function App() {
             Incidents
           </button>
           <button
+            className={view === "audit" ? "active" : ""}
+            onClick={() => setView("audit")}
+          >
+            Audit Committee
+          </button>
+          <button
             className={view === "context" ? "active" : ""}
             onClick={() => setView("context")}
           >
@@ -215,6 +222,8 @@ export default function App() {
         <ContextPage />
       ) : view === "incidents" ? (
         <IncidentsPage onOpenProject={openProjectById} />
+      ) : view === "audit" ? (
+        <AuditCommitteePage />
       ) : (
         <div className="page">
           {projects.length === 0 && (
