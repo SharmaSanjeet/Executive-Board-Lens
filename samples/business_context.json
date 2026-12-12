@@ -1,0 +1,100 @@
+{
+  "assets": [
+    {
+      "name": "Payment API",
+      "criticality": "critical",
+      "owner": "Payments Platform Team",
+      "description": "Public checkout and payment processing API (api.payments.meridianretail.com)"
+    },
+    {
+      "name": "Identity Provider",
+      "criticality": "high",
+      "owner": "Security Engineering",
+      "description": "Customer SSO and MFA service (idp.meridianretail.com)"
+    },
+    {
+      "name": "Online Storefront",
+      "criticality": "critical",
+      "owner": "Commerce Team",
+      "description": "Customer-facing web storefront and checkout flow"
+    },
+    {
+      "name": "Customer Database",
+      "criticality": "critical",
+      "owner": "Data Platform Team",
+      "description": "Primary customer records, PII and payment tokens"
+    }
+  ],
+  "business_processes": [
+    {
+      "name": "Online checkout and payments",
+      "owner": "Chief Digital Officer",
+      "description": "Customer purchase flow from cart to payment settlement"
+    },
+    {
+      "name": "Customer identity and access",
+      "owner": "CISO",
+      "description": "Registration, login, MFA and account recovery"
+    },
+    {
+      "name": "Customer support",
+      "owner": "VP Customer Operations",
+      "description": "Assisted service requests and account changes"
+    }
+  ],
+  "revenue_streams": [
+    {
+      "name": "Online sales",
+      "currency": "USD",
+      "annual_value_low": 8000000,
+      "annual_value_likely": 12000000,
+      "annual_value_high": 18000000
+    }
+  ],
+  "data_types": [
+    {
+      "name": "Customer PII",
+      "description": "Names, addresses, email addresses, phone numbers"
+    },
+    {
+      "name": "Payment card data",
+      "description": "PANs, expiry dates, verification codes (PCI-DSS scope)"
+    }
+  ],
+  "regulations": [
+    {
+      "name": "PCI-DSS",
+      "disclosure_requirements": "Notify acquirer and card schemes of suspected cardholder data compromise; possible fines and increased processing fees."
+    },
+    {
+      "name": "GDPR",
+      "disclosure_requirements": "Notify supervisory authority within 72 hours of becoming aware of a personal data breach; inform affected data subjects when risk is high."
+    }
+  ],
+  "risk_appetite": [
+    {
+      "dimension": "financial",
+      "threshold": "up to $2M single-loss event",
+      "description": "Board-approved appetite for direct financial loss from a single security incident"
+    }
+  ],
+  "materiality_thresholds": [
+    {
+      "dimension": "financial",
+      "value": "$1.5M annualized loss"
+    }
+  ],
+  "context_links": [
+    { "asset": "Payment API", "process": "Online checkout and payments" },
+    { "asset": "Online Storefront", "process": "Online checkout and payments" },
+    { "asset": "Identity Provider", "process": "Customer identity and access" },
+    { "asset": "Customer Database", "process": "Customer support" },
+    { "asset": "Customer Database", "data_type": "Customer PII" },
+    { "asset": "Payment API", "data_type": "Payment card data" },
+    { "process": "Online checkout and payments", "revenue_stream": "Online sales" },
+    { "process": "Online checkout and payments", "regulation": "PCI-DSS" },
+    { "process": "Customer support", "regulation": "GDPR" },
+    { "data_type": "Customer PII", "regulation": "GDPR" },
+    { "data_type": "Payment card data", "regulation": "PCI-DSS" }
+  ]
+}

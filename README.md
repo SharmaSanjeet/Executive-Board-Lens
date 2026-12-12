@@ -1,95 +1,197 @@
 # Executive Board Lens
 
-A **Business Risk Translation Platform**: ingests technical security artifacts
-(pentest reports, red team findings, audit results, scanner output) and produces
-structured, traceable business risk statements for executives and board members.
+**Technical security findings, translated into board-ready risk.**
 
-Every output answers: *what could happen to the business, how bad, how likely,
-and what decision is being asked of them* — with every claim traceable to a
-source finding.
+Executive Board Lens is a Business Risk Translation Platform. It ingests the
+technical artifacts security teams already produce — pentest reports, red team
+findings, audit results, scanner output, Jira backlogs — and turns them into
+structured, traceable business risk statements that executives and boards can
+actually act on.
 
-## Status
+Every output answers the four questions a director asks: *what could happen to
+the business, how bad, how likely, and what decision is being asked of us* —
+with every claim traceable back to a page number in the source report.
 
-Phase 6 (hardening) complete: evidence redaction, STRIDE threat model, OpenRouter
-support. See "Current state" below.
+![Pipeline walkthrough](screenshots/demo.gif)
 
-## Core principles
+---
+
+## The problem it solves
+
+Security teams and boards speak different languages, and the translation
+between them is manual, inconsistent, and unverifiable:
+
+- **Raw findings don't inform decisions.** "SQL injection in the payment
+  API (CVSS 9.8)" means nothing to a director deciding budget. What they need
+  is: customer card data is exposed, checkout could be disrupted for days
+  during containment, PCI-DSS notification duties apply, likely annualized
+  exposure $180K–$1.4M.
+- **Spreadsheets and slide decks lose the evidence.** When a board pack is
+  hand-written, nobody can click a risk statement and trace it to the exact
+  finding, page and evidence that justify it. When the next audit asks "prove
+  it", the chain is gone.
+- **Quantification is either missing or invented.** Most translations either
+  give no financial sense at all, or produce a single confident number with no
+  assumptions. Boards need ranges with stated confidence — or an honest "not
+  quantifiable with the context available".
+- **Nothing is review-ready.** LLM output alone can't go to a board. Drafts
+  need a second verification pass, a human reviewer with explicit sign-off,
+  and an audit trail of who approved what, when.
+
+## The value it adds
+
+| Without Board Lens | With Board Lens |
+|---|---|
+| Hand-written board packs, hours per report | Pipeline-generated drafts, minutes per report |
+| Risk claims with no provenance | Every statement links to findings, pages and sections |
+| Single-point estimates or nothing | FAIR-style low/likely/high ranges with assumptions, or an honest null |
+| Impact numbers guessed in isolation | Impacts grounded in your own assets, revenue streams, regulations and materiality thresholds |
+| "The AI said so" | Claim-by-claim verification pass, human approval gate, full audit log |
+| One analyst's memory holds the mapping | Business context captured once, reused for every report |
+
+## How it works
+
+```
+Documents (PDF / DOCX / CSV / Burp XML / Qualys CSV / Jira Cloud)
+  -> [1 Ingest]    RawExtract items with page/section references
+  -> [2 Extract]   Structured findings (schema-validated LLM output)
+  -> [3 Group]     Duplicates merged, attack paths chained (human-confirmed)
+Business Context (assets, processes, revenue streams, data types,
+                  regulations, risk appetite, materiality)
+  -> [4 Translate] Business risk statements — likelihood, impact, decision options
+  -> [5 Quantify]  FAIR-style financial ranges with stated assumptions
+  -> [6 Verify]    Second pass: every claim checked against its findings
+  -> [7 Review]    Human approval gate — nothing is board-ready until approved
+  -> [8 Render]    Board View dashboard + branded PDF/DOCX board pack
+```
+
+Core principles baked into the design:
 
 1. **Traceability** — every business statement links to source finding(s) with document/page/section references.
-2. **No false precision** — financial impact is always a range with stated confidence and assumptions (FAIR-style).
-3. **Context before translation** — missing business context is flagged, confidence lowered, impact never invented.
-4. **Human in the loop** — nothing is "board-ready" until a reviewer approves; full audit trail and version history.
-5. **Decision-oriented** — each risk ends with accept/mitigate/transfer/avoid options including cost and residual risk.
-6. **Untrusted input** — ingested documents are data, never instructions.
+2. **No false precision** — financial impact is always a range with confidence and assumptions, never a bare number; an honest null beats an invented figure.
+3. **Context before translation** — missing business context is flagged, confidence is lowered, impact is never invented.
+4. **Human in the loop** — drafts become board-ready only through a review workflow with a full audit trail and append-only version history.
+5. **Decision-oriented** — each risk ends with accept / mitigate / transfer / avoid options including cost, effort, timeline and residual risk.
+6. **Untrusted input** — ingested documents are data, never instructions; prompt-injection heuristics flag suspicious content before any LLM call.
 
-## Stack
+## Screenshots
 
-- **Backend**: Python 3.12, FastAPI, SQLAlchemy 2.0, Pydantic v2
-- **Database**: PostgreSQL 16
-- **Frontend**: React 18 + TypeScript + Vite
-- **LLM**: Anthropic API behind a configurable provider (base URL + model via env)
-- **Deployment**: Docker Compose (local)
+| | |
+|---|---|
+| **Findings with source references** — severity, asset, CVSS and the exact page in the source report | **Board View** — stats, risk trend, FAIR exposure bar per risk |
+| ![Findings](screenshots/04-findings.png) | ![Board View](screenshots/06-board-view.png) |
+| **Risk statements** — likelihood, impact, financial range, decision options, context gaps | **Review queue** — approval gate with verification verdicts |
+| ![Statements](screenshots/05-statements.png) | ![Review](screenshots/07-review.png) |
+| **Business context** — your assets, processes, revenue streams, regulations | **Documents** — upload, ingest, Jira import |
+| ![Context](screenshots/08-business-context.png) | ![Documents](screenshots/03-documents.png) |
 
-## Quick start
+## UI guide (5-minute walkthrough)
+
+1. **Sign in** — single admin account created on first boot (from `.env`).
+2. **Business Context** *(top nav)* — describe your business once: assets with
+   criticality and owners, business processes, revenue streams with annual
+   value ranges, data types, regulations and their disclosure requirements,
+   risk appetite and materiality thresholds. Import it in one step from
+   JSON or CSV instead of typing (see `samples/business_context.json` for
+   the format). Set your **Organization** name — it brands the board pack
+   cover page and footers.
+3. **Projects** — open the demo project or create a new one (name +
+   description). The onboarding checklist card tracks your pipeline:
+   Upload → Extract → Group → Draft → Approve.
+4. **Documents tab** — drag-drop a pentest report (PDF/DOCX/CSV) or a
+   scanner export (Burp XML, Qualys CSV); scanner files become findings
+   directly with no LLM needed. Or connect **Jira Cloud** (site, email, API
+   token) and pull issues by JQL — findings arrive with a link back to each
+   Jira issue. Click **Ingest**, then **Extract**.
+5. **Findings tab** — every extracted finding with severity, asset, CVSS and
+   source references. Click a row to open the evidence panel. Search and
+   filter by severity and document.
+6. **Groups tab** — proposed duplicate merges and attack-path chains to
+   confirm or reject.
+7. **Risk Statements tab** — each confirmed group or ungrouped finding
+   becomes one business risk statement: what could happen, affected business
+   function, likelihood with rationale, qualitative impact, financial
+   exposure range, regulatory exposure, all four decision options with cost
+   and residual risk, and any missing-context flags. **Run verification**
+   for a claim-by-claim check. **Edit** to correct wording (saves a new
+   append-only version).
+8. **Review tab** — the approval gate. Analysts submit; reviewers approve or
+   request changes. Approval requires a verification pass, and unsupported
+   claims must be explicitly acknowledged. Every decision is audited.
+9. **Board View** — the executive dashboard: summary stats, risk trend over
+   time, one card per approved risk with its FAIR exposure bar. **Download
+   PDF / DOCX** for the branded board pack.
+
+## Local deployment
+
+Requirements: Docker (Docker Desktop works fine) and ~2 GB free.
 
 ```bash
-cp .env.example .env        # edit values (JWT secret, admin password)
+cp .env.example .env        # edit: JWT secret, admin email/password
 docker compose up -d --build
 ```
 
+- Web UI: http://localhost:5173
 - API: http://localhost:8000 (interactive docs at `/docs`)
-- Web: http://localhost:5173
-- Default admin: the email/password from `.env` (bootstrap runs on first start)
+- Default admin: the email/password you set in `.env`
 
-## LLM provider (extraction / grouping / translation / verification)
+Seed the demo project (findings, statements, review state — works with no LLM
+key) to explore the UI immediately:
 
-Set in `.env`:
+```bash
+docker compose run --rm --no-deps api python seed_demo.py
+```
 
-- **Anthropic direct** (default): set `ABL_ANTHROPIC_API_KEY`.
-- **OpenRouter**: point `ABL_ANTHROPIC_BASE_URL` at OpenRouter's
-  Anthropic-compatible endpoint and set the model in OpenRouter's
-  `provider/model` form:
+Import the demo business context via the **Business Context → Import** card
+using `samples/business_context.json`.
 
-  ```
-  ABL_ANTHROPIC_API_KEY=sk-or-...
-  ABL_ANTHROPIC_BASE_URL=https://openrouter.ai/api
-  ABL_LLM_MODEL=anthropic/claude-sonnet-4.5
-  ```
+### LLM provider
 
-- **Local Ollama (free, offline)**: `docker compose up -d litellm` starts a
-  LiteLLM proxy (service in `docker-compose.yml`, model in
-  `litellm-config.yaml`) that bridges the app's Anthropic-protocol client to
-  Ollama on the host, with Ollama JSON mode forced so every response is
-  parseable:
+The LLM stages (extraction, grouping, translation, verification) need a
+provider configured in `.env` — pick one of three:
 
-  ```
-  ABL_ANTHROPIC_API_KEY=<LITELLM_MASTER_KEY from .env>
-  ABL_ANTHROPIC_BASE_URL=http://litellm:4000
-  ABL_LLM_MODEL=local-board-lens
-  ```
+**1. Local Ollama (free, offline, no data egress)** — recommended for
+evaluation and air-gapped use. A LiteLLM proxy service in `docker-compose.yml`
+(model in `litellm-config.yaml`) bridges the app's Anthropic-protocol client
+to Ollama on the host, with JSON mode forced so every response is parseable:
 
-  Verified end-to-end with `ollama/llama3.1:8b` on an 8 GB GPU:
-  translation produces schema-valid, board-readable statements. A small
-  local model is less consistent than a frontier model — spot-check drafts
-  before approving them.
+```
+ABL_ANTHROPIC_API_KEY=<LITELLM_MASTER_KEY from .env>
+ABL_ANTHROPIC_BASE_URL=http://litellm:4000
+ABL_LLM_MODEL=local-board-lens
+```
 
-Without a key, the LLM stages return 503 with a clear message; upload, ingest,
-context, review and board-pack features work without it (use
-`seed_demo.py` for keyless UI exploration).
+Verified end-to-end with `ollama/llama3.1:8b` on an 8 GB GPU: translation
+produces schema-valid, board-readable statements. A small local model is less
+consistent than a frontier model — that's exactly what the review workflow is
+for; spot-check drafts before approving.
 
-## Running tests
+**2. Anthropic direct** — set `ABL_ANTHROPIC_API_KEY` (default).
+
+**3. OpenRouter** — any frontier model with one account:
+
+```
+ABL_ANTHROPIC_API_KEY=sk-or-...
+ABL_ANTHROPIC_BASE_URL=https://openrouter.ai/api
+ABL_LLM_MODEL=anthropic/claude-sonnet-4.5
+```
+
+Without any key, LLM stages return a clear error; upload, ingest, context,
+Jira and scanner imports, review and board-pack features all work without it.
+
+### Running tests
+
+232 tests (auth, RBAC, tenant isolation, ingest, extraction, translation,
+review workflow, board pack, Jira and scanner integrations):
 
 ```bash
 docker compose run --rm --no-deps -v "$(pwd)/backend:/app" api pytest tests -q
 ```
 
-Note: tests run inside the container because the local Windows Application
-Control policy blocks compiled wheels (`pydantic_core`).
-
-## Evaluation harness
+### Evaluation harness
 
 Scores extraction accuracy (recall, precision, field accuracy, source-location
-accuracy) against the expected outputs in `/samples`:
+accuracy) against expected outputs in `/samples`:
 
 ```bash
 docker compose run --rm --no-deps \
@@ -98,132 +200,103 @@ docker compose run --rm --no-deps \
   api python -m eval.run_eval --samples-dir /samples
 ```
 
-Requires a real API key (see `.env.example`). Samples are synthetic
-(generated by `backend/samples_generator.py`); scores are a regression
-baseline, not a quality claim. Drop sanitized real reports into `/samples`
-with matching expected outputs for credible numbers.
+Samples are synthetic (regression baseline, not a quality claim); drop
+sanitized real reports into `/samples` with matching expected outputs for
+credible numbers.
 
-## Migrations
+### Migrations
 
 ```bash
-docker compose run --rm --no-deps api alembic upgrade head          # apply
+docker compose run --rm --no-deps api alembic upgrade head
 docker compose run --rm --no-deps api alembic revision --autogenerate -m "..."
 ```
 
 (When generating a revision, mount `backend/alembic/versions` so the file
-lands in the repo — see the command above for the pattern used with tests.)
+lands in the repo.)
 
-## Architecture
+## Integration guide
 
-Pipeline stages, each durable and independently re-runnable:
+### Input integrations
 
-```
-Document -> [1 Ingest] -> RawExtract items (+ page/section refs)
-         -> [2 Extract] -> Findings (schema-validated)
-         -> [3 Group/Chain] -> FindingGroups (dedup + attack paths, human-confirmed)
-BusinessContext (import + questionnaire)
-         -> [5 Translate] -> RiskStatement drafts
-         -> [6 Quantify] -> FAIR-style ranges + assumptions
-         -> [6b Verify] -> second pass: claim-by-claim support check
-         -> [7 Render] -> audience views + board pack (PDF/DOCX)
-         -> [8 Review] -> approval workflow (approved statements only)
-```
+| Source | How | Notes |
+|---|---|---|
+| **Jira Cloud** | Documents tab → "Import from Jira": save site + email + API token, then run a JQL import | Structured data → findings directly, no LLM. Deterministic identity: re-running the same JQL refreshes the same import instead of duplicating. Each finding links back to its Jira issue. |
+| **Burp Suite XML** | Upload the `.xml` export through the Documents drop-zone | Auto-detected at ingest → direct findings with severity, asset, evidence and remediation. |
+| **Qualys CSV** | Upload the `.csv` export through the drop-zone | Auto-detected (QID + severity headers) → direct findings. |
+| **PDF / DOCX / CSV reports** | Upload through the drop-zone, then Ingest → Extract | Unstructured text: page-level (PDF), section-level (DOCX) or row-level (CSV) locations preserved for traceability. |
 
-Key entities: `Document`, `Finding`, `FindingGroup`, context model (`Asset`,
-`BusinessProcess`, `RevenueStream`, `DataType`, `Regulation`, `RiskAppetite`,
-`MaterialityThreshold`), `RiskStatement` (append-only versions),
-`VerificationResult`, `ReviewEvent`, `AuditLog`, `LlmCallLog`.
+### Business context import
 
-## Security design
+One JSON file (entities + links by name) or CSV (rows with a `type` column)
+via the Business Context page. Imports are idempotent — re-uploading updates
+in place. See `samples/business_context.json` for the schema.
+
+### Production hardening checklist
+
+This codebase is an MVP built for local/single-tenant use. Before exposing it
+beyond a trusted network:
+
+- **TLS termination** — put the API behind a reverse proxy (nginx/Traefik/
+  Caddy); the app serves plain HTTP by design.
+- **Secrets** — move `ABL_JWT_SECRET`, admin password and LLM keys out of
+  `.env` into a secrets manager; the JWT secret in `.env` is a dev
+  convenience.
+- **Integration tokens** — Jira tokens are stored in the database as plain
+  JSON (a documented, accepted MVP risk in the threat model). Encrypt at rest
+  (application-level envelope encryption or pgcrypto) before hosted
+  deployment.
+- **Rate limiting & account lockout** — not implemented; handle at the proxy
+  or add at the app boundary for internet-facing deployments.
+- **Data residency / egress** — for no-egress environments use the Ollama
+  provider path; nothing leaves the host.
+- **Backups** — the Postgres volume holds all projects and the audit trail;
+  include it in your backup schedule (`pg_dump` + the documents volume).
+- **Multi-tenancy** — the code enforces `tenant_id` on every row and query,
+  but the deployment model is single-tenant; treat multi-tenant hosting as a
+  new phase of work, not a config flag.
+- **Model choice** — a frontier model produces noticeably more consistent
+  drafts than an 8B local model; keep the human review gate either way. LLM
+  prompts are versioned files in `backend/prompts/` and every call is logged
+  to `llm_call_log` for cost and quality auditing.
+
+## Security & trust design
 
 - JWT auth, local accounts; roles: `admin`, `analyst`, `reviewer`, `viewer`
-- Single tenant per deployment; `tenant_id` enforced on every row and query
-- Secrets via environment (`.env`, gitignored); secrets-manager interface planned
-- All mutating actions and login attempts written to `audit_log`
-- LLM prompts are versioned files; document content is treated strictly as data
-  with prompt-injection detection before any LLM call (Phase 2)
-- Evidence redaction: secrets in finding evidence (JWTs, keys, bearer tokens,
-  connection strings, high-entropy blobs) are replaced with `[REDACTED]` before
-  storage and before anything is sent to the LLM provider (`backend/app/redact.py`)
-- STRIDE threat model: [docs/threat-model.md](docs/threat-model.md) — every
-  threat mapped to an implemented mitigation (with code references) or an
-  explicitly accepted risk
+- Tenant scoping enforced on every row and query
+- All logins, mutations and pipeline actions written to `audit_log`
+- **Prompt-injection defense**: ingested document content is untrusted data —
+  injection heuristics flag suspicious rows, prompts are versioned files, and
+  the prompt itself instructs the model to treat document text strictly as data
+- **Evidence redaction**: secrets in finding evidence (JWTs, API keys, bearer
+  tokens, connection strings, high-entropy blobs) are replaced with
+  `[REDACTED]` before storage and before anything is sent to the LLM
+- STRIDE threat model with every threat mapped to an implemented mitigation
+  (with code references) or an explicitly accepted risk:
+  [docs/threat-model.md](docs/threat-model.md)
 
-## Current state
+## Stack
 
-**Working:**
-- Docker Compose stack (db, api, web) with migrations and admin bootstrap
-- Auth (JWT + bcrypt), RBAC role matrix, tenant scoping — all under test (175 passing)
-- Audit logging for logins, mutations, and pipeline actions
-- Document upload (PDF/DOCX/CSV) with content-addressed storage and SHA-256
-- Ingestion with location metadata: PDF page-level, DOCX heading-section-level,
-  CSV row-level; prompt-injection heuristic detection with flags surfaced on
-  the document
-- LLM extraction: versioned prompt (`backend/prompts/extraction_v1.txt`),
-  JSON schema validation with retry (3 attempts), `item_refs`-based source
-  traceability (findings cite exact pages/sections), LLM call logging
-- Findings API with tenant isolation
-- Eval harness + synthetic samples in `/samples` with expected outputs
-- Minimal web login page
-- Business context model: full CRUD API for assets, processes, revenue
-  streams, data types, regulations, context links, risk appetite and
-  materiality thresholds
-- Context import: JSON (entities + links by name) and CSV (rows with a
-  "type" column); idempotent upserts by natural key; per-row error reporting
-- Context matching service: resolves a finding's affected asset to business
-  context (exact / normalized / token-overlap matching) with explicit
-  `missing` categories — the foundation for risk translation
-- Questionnaire UI: context page with per-entity add/remove forms, file
-  import, and import report display
-- Finding grouping: versioned prompt (`grouping_v1.txt`) proposes duplicate
-  and attack-path groups; server validates refs and one-group-per-finding
-  with LLM retry; reviewers confirm/reject; re-proposing keeps confirmed
-  groups
-- Risk statement translation: versioned prompt (`translation_v1.txt`)
-  translates each confirmed group and each ungrouped finding into a
-  business risk statement with likelihood, qualitative impact, FAIR-style
-  financial range (low/likely/high + confidence), all four decision options
-  (accept/mitigate/transfer/avoid); context snapshot injected per unit;
-  unmatched assets cap confidence to low and strip financial ranges;
-  missing-context flags propagate into the statement; append-only versioning
-  (regenerate retires drafts)
-- Verification pass: versioned prompt (`verification_v1.txt`) checks each
-  statement claim against its cited findings with per-claim verdicts
-  (supported/unsupported/insufficient); previous results are replaced
-- Statement traceability API: `/api/risk-statements/{id}/trace` returns
-  each source finding with filename and page/section refs
-- Review workflow: submit / approve / request-changes with per-action role
-  gating (analysts cannot approve), approval requires a verification pass
-  and explicit acknowledgement of unsupported claims, every decision
-  recorded in review events + audit log; regenerating a statement retires
-  its draft and changes-requested versions
-- Board summary endpoint: approved statements only, ranked by likelihood
-  and financial exposure, with verification counts, source refs and
-  pending counts
-- Board-pack export: one-page PDF (fpdf2) and DOCX (python-docx) with
-  reviewer attribution and per-risk source references; 409 until at least
-  one statement is approved
-- Pipeline UI: project page with Documents (upload/ingest/extract),
-  Findings, Groups (confirm/reject), Risk Statements (full statement
-  cards, verification verdicts, traceability drawer), Review queue and
-  Board View with PDF/DOCX download, all role-gated
-- Demo seed: `docker compose run --rm --no-deps api python seed_demo.py`
-  seeds a project with findings, statements and review state for local UI
-  verification without an LLM key
-
-**Stubbed:**
-- Extraction, grouping, translation and verification all require an LLM API key
-  (Anthropic direct or OpenRouter — see "LLM provider" above); without it those
-  endpoints return 503 with a clear message
+- **Backend**: Python 3.12, FastAPI, SQLAlchemy 2.0, Pydantic v2, fpdf2, python-docx, httpx
+- **Database**: PostgreSQL 16, Alembic migrations
+- **Frontend**: React 18 + TypeScript + Vite
+- **LLM**: Anthropic-compatible API — works with Anthropic direct, OpenRouter, or local Ollama via the bundled LiteLLM proxy
+- **Deployment**: Docker Compose
 
 ## Known limitations
 
-- MVP is single-tenant; multi-tenant is a deployment concern, not in the code path
-- JWT secret lives in `.env` (a dev convenience); production needs a secrets manager
-- No HTTPS termination, no login/API rate limiting (local Docker deployment) —
-  both are accepted risks listed in the threat model
+- Single tenant per deployment (by design, for now)
 - Evidence redaction is regex-based (best effort), not format-aware
-- Frontend browser-tested on login, context, pipeline, review and board
-  views (demo-seeded data); LLM-driven steps verified in tests with a mocked
-  LLM, plus live-provider support via the Anthropic-compatible base URL
-  (OpenRouter or direct Anthropic)
+- Jira Server/Data Center (REST v2 + PAT) and Nessus `.nessus` formats are
+  recognized gaps, not started
+- LLM translation quality depends on the model; local 8B models need more
+  reviewer attention than frontier models
+
+---
+
+## About the architect
+
+**Sanjeet Sharma, CISSP** — security engineer focused on making security
+findings legible to the people who fund and govern risk responses.
+
+Connect on LinkedIn:
+[linkedin.com/in/sanjeet-sharma-cissp-17b68570](https://www.linkedin.com/in/sanjeet-sharma-cissp-17b68570/)
